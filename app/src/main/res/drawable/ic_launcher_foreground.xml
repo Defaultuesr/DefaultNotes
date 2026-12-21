@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 笔记本纸张 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,30a5,5 0 0 1 5,-5h28a5,5 0 0 1 5,5v48a5,5 0 0 1 -5,5h-28a5,5 0 0 1 -5,-5z" />
+    <!-- 纸张顶部横线 -->
+    <path
+        android:fillColor="#FF3482FF"
+        android:pathData="M40,40h28v4h-28z" />
+    <path
+        android:fillColor="#FF3482FF"
+        android:pathData="M40,52h28v4h-28z" />
+    <path
+        android:fillColor="#FF3482FF"
+        android:pathData="M40,64h28v4h-28z" />
+    <path
+        android:fillColor="#FF3482FF"
+        android:pathData="M40,76h18v4h-18z" />
+</vector>
