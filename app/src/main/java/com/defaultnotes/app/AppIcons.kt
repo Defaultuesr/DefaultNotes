@@ -1,8 +1,11 @@
 package com.defaultnotes.app
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
@@ -20,20 +23,26 @@ import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Unpin
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 统一用 Miuix Symbol 图标渲染，tint 默认继承内容色。 */
+/**
+ * 统一用 Miuix Symbol 图标渲染。
+ * 采用官方推荐的 toImageVector() + Icon(imageVector) 方式，并始终指定明确的尺寸与 tint，
+ * 避免 VariableSymbolPainter 在部分机型上 tint 失效或深色模式下变成黑色不可见。
+ */
 @Composable
 fun SymbolIcon(
     symbol: VariableSymbol,
     description: String,
     modifier: Modifier = Modifier,
-    tint: Color = Color.Unspecified
+    tint: Color = MiuixTheme.colorScheme.onSurface,
+    size: Dp = 24.dp
 ) {
     Icon(
-        painter = rememberSymbolPainter(symbol),
+        imageVector = symbol.toImageVector(),
         contentDescription = description,
-        modifier = modifier,
+        modifier = modifier.then(Modifier.size(size)),
         tint = tint
     )
 }

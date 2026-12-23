@@ -1,6 +1,6 @@
 # DefaultNotes
 
-一款基于 **Miuix UI 组件库**（遵循小米 HyperOS 设计规范）打造的 Android 记事本应用，使用 Kotlin 与 Jetpack Compose 开发。v1.0.1 引入了 **液态玻璃（Glass）组件**、Symbol 图标、笔记格式与应用图标。
+一款基于 **Miuix UI 组件库**（遵循小米 HyperOS 设计规范）打造的 Android 记事本应用，使用 Kotlin 与 Jetpack Compose 开发。v1.0.1 引入了 **液态玻璃（Glass）组件**、Symbol 图标、笔记格式与应用图标；v1.0.2 修复了多项界面显示问题。
 
 ## 功能
 
@@ -27,7 +27,14 @@
 | compileSdk | 37.2 |
 | targetSdk / minSdk | 37 / 24 |
 
-> 液态玻璃效果依赖 Android 13（API 33）+ 的 `RuntimeShader`，低版本自动退化为不透明表面。
+> 液态玻璃效果依赖 Android 13（API 33）+ 的 `RuntimeShader`，低版本自动退化为普通 Miuix 组件。
+
+## v1.0.2 显示修复
+
+- **正文标签不再垂直居中**：编辑器正文改为顶部对齐的独立输入框容器 + `BasicTextField`，彻底避开 Miuix 多行 `TextField` 在占满剩余高度时把标签/内容垂直居中的问题
+- **状态栏跟随主题**：启用 edge-to-edge 并按浅色/深色主题动态切换状态栏与导航栏图标明暗，修复深色模式下状态栏图标发黑看不清
+- **图标渲染修正**：Symbol 图标统一改用官方 `toImageVector()` + 明确尺寸与 `tint`，避免部分机型图标空白或深色模式下变黑
+- **玻璃组件采样修正**：`layerBackdrop` 挂在真正的内容背景容器上，避免玻璃采样自身导致发黑/不透明；不支持 `RuntimeShader` 的设备自动使用普通顶栏与按钮
 
 ## 构建
 
@@ -41,6 +48,7 @@
 
 | 版本 | 文件 |
 | --- | --- |
+| 1.0.2 | `apk/DefaultNotes-v1.0.2.apk` |
 | 1.0.1 | `apk/DefaultNotes-v1.0.1.apk` |
 | 1.0 | `apk/DefaultNotes-v1.0.apk` |
 

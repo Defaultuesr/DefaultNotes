@@ -152,7 +152,7 @@ fun SettingsScreen(
             item {
                 Card(insideMargin = PaddingValues(16.dp), modifier = Modifier.fillMaxWidth()) {
                     Text("DefaultNotes", style = MiuixTheme.textStyles.title2)
-                    Text("版本 1.0.1", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    Text("版本 1.0.2", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     Text("笔记数量: $noteCount", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     Text("UI: Miuix · HyperOS 设计 · 液态玻璃", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
