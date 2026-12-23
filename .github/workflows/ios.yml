@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -27,8 +27,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Show Xcode version
+      - name: Select Xcode
         run: |
+          if [ -d /Applications/Xcode_26.3.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.3.app
+          fi
           xcodebuild -version
           xcodebuild -showsdks
 
