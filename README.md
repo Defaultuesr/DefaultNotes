@@ -1,6 +1,6 @@
 # DefaultNotes
 
-> **跨平台版本（Android + iOS）**：仓库的 [`kmp` 分支](https://github.com/Defaultuesr/DefaultNotes/tree/kmp) 提供了基于 Compose Multiplatform 的 Android / iOS 共享实现，包含可安装 APK 与未签名 IPA，详见 [Release v1.0.0-kmp](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.0.0-kmp)。当前 `master` 分支保留原有的纯 Android 版本（v1.0.2）。
+> **跨平台版本（Android + iOS）**：仓库的 [`kmp` 分支](https://github.com/Defaultuesr/DefaultNotes/tree/kmp) 提供了基于 Compose Multiplatform 的 Android / iOS 共享实现。最新 **v1.1.0** 新增 Markdown 编辑与预览、待办清单、多标签与筛选、排序、字号设置，以及 Markdown / TXT / HTML / JSON 导入导出，详见 [Release v1.1.0-kmp](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.1.0-kmp)。当前 `master` 分支保留原有的纯 Android 版本（v1.0.2）。
 
 一款基于 **Miuix UI 组件库**（遵循小米 HyperOS 设计规范）打造的 Android 记事本应用，使用 Kotlin 与 Jetpack Compose 开发。v1.0.1 引入了 **液态玻璃（Glass）组件**、Symbol 图标、笔记格式与应用图标；v1.0.2 修复了多项界面显示问题。
 
