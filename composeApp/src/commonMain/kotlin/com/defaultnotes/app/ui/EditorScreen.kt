@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -271,15 +270,13 @@ fun EditorScreen(
             Spacer(Modifier.height(14.dp))
             TextField(
                 state = contentState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 380.dp),
+                modifier = Modifier.fillMaxWidth(),
                 insideMargin = DpSize(16.dp, 16.dp),
                 cornerRadius = 20.dp,
                 label = "开始书写…",
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.MultiLine(
-                    minHeightInLines = 12,
+                    minHeightInLines = 14,
                     maxHeightInLines = 40,
                 ),
                 textStyle = MiuixTheme.textStyles.paragraph,

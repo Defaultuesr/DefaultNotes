@@ -9,6 +9,14 @@
   使用 <a href="https://compose-miuix-ui.github.io/miuix/zh_CN/components/">Miuix</a> 组件库构建，Android 与 iOS 共用 Compose Multiplatform 界面与业务逻辑。
 </p>
 
+## 界面预览
+
+| 首页（浅色） | 首页（深色） | 编辑笔记 | 设置 |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/home-light.png" width="210" /> | <img src="docs/screenshots/home-dark.png" width="210" /> | <img src="docs/screenshots/editor.png" width="210" /> | <img src="docs/screenshots/settings.png" width="210" /> |
+
+> 预览图由共享的 Compose Multiplatform 界面离屏渲染生成，与 Android / iOS 运行的是同一套 UI 代码。
+
 ## 功能
 
 - 新建、编辑、自动保存笔记，按最后编辑时间排序
@@ -60,7 +68,7 @@ DefaultNotes/
 
 ## 本地构建
 
-环境要求：JDK 17+、Android SDK（Platform 37.2、Build Tools 37.0.0）；iOS 需要 macOS 与 Xcode。
+环境要求：JDK 17+（推荐 21）、Android SDK（Platform 37.2、Build Tools 37.0.0）；iOS 需要 macOS 与 Xcode。
 
 ```bash
 # Android Release APK
