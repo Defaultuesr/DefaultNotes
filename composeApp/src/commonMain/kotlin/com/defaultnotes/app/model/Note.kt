@@ -3,6 +3,24 @@ package com.defaultnotes.app.model
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class NoteFormat(
+    val label: String,
+    val shortLabel: String,
+    val extension: String,
+) {
+    MARKDOWN("Markdown", "MD", "md"),
+    PLAIN("纯文本", "TXT", "txt"),
+    CHECKLIST("待办清单", "待办", "md"),
+}
+
+private val taskLineRegex = Regex("""^[-*+] \[( |x|X)](\s.*)?$""")
+private val doneTaskRegex = Regex("""^[-*+] \[(x|X)](\s.*)?$""")
+
+fun isTaskLine(line: String): Boolean = taskLineRegex.matches(line.trim())
+
+fun isTaskDone(line: String): Boolean = doneTaskRegex.matches(line.trim())
+
+@Serializable
 data class Note(
     val id: String,
     val title: String = "",
@@ -14,6 +32,8 @@ data class Note(
     val isPinned: Boolean = false,
     val colorIndex: Int = 1,
     val category: String = "未分类",
+    val format: NoteFormat = NoteFormat.MARKDOWN,
+    val tags: List<String> = emptyList(),
 ) {
     val isDeleted: Boolean get() = deletedAt != null
 
@@ -22,16 +42,35 @@ data class Note(
 
     val preview: String
         get() = content.lineSequence()
-            .map { it.trim() }
+            .map { line ->
+                var text = line.trim()
+                text = text.removePrefix("- [x] ").removePrefix("- [X] ").removePrefix("- [ ] ")
+                text = text.removePrefix("* [x] ").removePrefix("* [X] ").removePrefix("* [ ] ")
+                text = text.trimStart('#', '>', '-', '*', '+', ' ')
+                text = text.replace("**", "").replace("__", "").replace("`", "").replace("~~", "")
+                text
+            }
             .filter { it.isNotEmpty() }
             .joinToString(" ")
             .ifEmpty { "暂无正文，点击继续书写" }
+
+    val checklistTotal: Int
+        get() = content.lineSequence().count { isTaskLine(it) }
+
+    val checklistDone: Int
+        get() = content.lineSequence().count { isTaskLine(it) && isTaskDone(it) }
+
+    val wordCount: Int
+        get() = content.count { !it.isWhitespace() }
 }
 
 @Serializable
 data class AppSettings(
     val themeMode: Int = 0, // 0 = follow system, 1 = light, 2 = dark
     val showCharCount: Boolean = true,
+    val sortMode: Int = 0, // 0 = updated, 1 = created, 2 = title, 3 = length
+    val fontScale: Int = 1, // 0 = small, 1 = normal, 2 = large
+    val defaultFormat: NoteFormat = NoteFormat.MARKDOWN,
 )
 
 @Serializable
@@ -40,4 +79,37 @@ data class AppData(
     val settings: AppSettings = AppSettings(),
 )
 
+data class ImportResult(
+    val added: Int = 0,
+    val updated: Int = 0,
+    val error: String? = null,
+) {
+    val success: Boolean get() = error == null
+
+    val message: String
+        get() = error ?: when {
+            added > 0 && updated > 0 -> "导入完成：新增 $added 篇，更新 $updated 篇"
+            added > 0 -> "已导入 $added 篇笔记"
+            updated > 0 -> "已更新 $updated 篇笔记"
+            else -> "没有可导入的新内容"
+        }
+}
+
 val NoteCategories: List<String> = listOf("未分类", "灵感", "工作", "生活", "学习")
+
+val SortModeLabels: List<String> = listOf("最近编辑", "最近创建", "标题排序", "字数最多")
+
+val FontScaleLabels: List<String> = listOf("小", "标准", "大")
+
+fun fontScaleFactor(scale: Int): Float = when (scale) {
+    0 -> 0.88f
+    2 -> 1.16f
+    else -> 1f
+}
+
+fun sortNotes(notes: List<Note>, mode: Int): List<Note> = when (mode) {
+    1 -> notes.sortedByDescending { it.createdAt }
+    2 -> notes.sortedBy { it.displayTitle.lowercase() }
+    3 -> notes.sortedByDescending { it.content.length }
+    else -> notes.sortedByDescending { it.updatedAt }
+}

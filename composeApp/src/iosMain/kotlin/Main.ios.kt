@@ -3,6 +3,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeUIViewController
 import com.defaultnotes.app.App
 import com.defaultnotes.app.data.IosNoteStorage
+import com.defaultnotes.app.data.IosPlatformActions
 import platform.UIKit.UIViewController
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -13,5 +14,6 @@ fun main(): UIViewController = ComposeUIViewController(
     },
 ) {
     val storage = remember { IosNoteStorage() }
-    App(storage = storage)
+    val actions = remember { IosPlatformActions() }
+    App(storage = storage, actions = actions)
 }

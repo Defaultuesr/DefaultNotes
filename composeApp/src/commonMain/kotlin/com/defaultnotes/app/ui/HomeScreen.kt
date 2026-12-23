@@ -1,7 +1,7 @@
 package com.defaultnotes.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -32,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +40,9 @@ import androidx.compose.ui.unit.dp
 import com.defaultnotes.app.data.formatRelativeTime
 import com.defaultnotes.app.model.AppSettings
 import com.defaultnotes.app.model.Note
+import com.defaultnotes.app.model.NoteFormat
+import com.defaultnotes.app.model.SortModeLabels
+import com.defaultnotes.app.model.sortNotes
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.Button
@@ -80,6 +83,7 @@ fun HomeScreen(
     onRestore: (Note) -> Unit,
     onDeletePermanently: (Note) -> Unit,
     onEmptyTrash: () -> Unit,
+    onSortModeChange: (Int) -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
     val snackbarHostState = remember { SnackbarHostState() }
@@ -90,8 +94,10 @@ fun HomeScreen(
     val searchState = rememberTextFieldState()
     val query = searchState.text.toString().trim()
 
+    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<Note?>(null) }
     var showClearTrashDialog by remember { mutableStateOf(false) }
+    var showSortDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedTab) {
         if (selectedTab == 2) {
@@ -103,30 +109,43 @@ fun HomeScreen(
     val activeNotes = remember(notes) { notes.filter { !it.isDeleted } }
     val trashNotes = remember(notes) { notes.filter { it.isDeleted } }
     val favoriteCount = remember(activeNotes) { activeNotes.count { it.isFavorite } }
+    val allTags = remember(activeNotes) { activeNotes.flatMap { it.tags }.distinct().sorted() }
+
+    LaunchedEffect(allTags, selectedTag) {
+        if (selectedTag != null && selectedTag !in allTags) {
+            selectedTag = null
+        }
+    }
 
     val sourceNotes = when (selectedTab) {
         1 -> activeNotes.filter { it.isFavorite }
         2 -> trashNotes
         else -> activeNotes
     }
-    val filteredNotes = if (selectedTab != 2 && query.isNotEmpty()) {
-        sourceNotes.filter {
-            it.displayTitle.contains(query, ignoreCase = true) ||
-                it.content.contains(query, ignoreCase = true) ||
-                it.category.contains(query, ignoreCase = true)
-        }
+    val tagFilteredNotes = if (selectedTag != null && selectedTab != 2) {
+        sourceNotes.filter { selectedTag in it.tags }
     } else {
         sourceNotes
+    }
+    val filteredNotes = if (selectedTab != 2 && query.isNotEmpty()) {
+        tagFilteredNotes.filter { note ->
+            note.displayTitle.contains(query, ignoreCase = true) ||
+                note.content.contains(query, ignoreCase = true) ||
+                note.category.contains(query, ignoreCase = true) ||
+                note.tags.any { it.contains(query, ignoreCase = true) }
+        }
+    } else {
+        tagFilteredNotes
     }
     val pinnedNotes = if (selectedTab == 2) {
         emptyList()
     } else {
-        filteredNotes.filter { it.isPinned }.sortedByDescending { it.updatedAt }
+        sortNotes(filteredNotes.filter { it.isPinned }, settings.sortMode)
     }
     val regularNotes = if (selectedTab == 2) {
         filteredNotes.sortedByDescending { it.deletedAt ?: 0L }
     } else {
-        filteredNotes.filter { !it.isPinned }.sortedByDescending { it.updatedAt }
+        sortNotes(filteredNotes.filter { !it.isPinned }, settings.sortMode)
     }
 
     val pageTitle = when (selectedTab) {
@@ -137,6 +156,7 @@ fun HomeScreen(
     val subtitle = when {
         selectedTab == 2 -> "${trashNotes.size} 篇已删除的笔记"
         query.isNotEmpty() -> "找到 ${filteredNotes.size} 篇笔记"
+        selectedTag != null -> "#$selectedTag · ${filteredNotes.size} 篇笔记"
         selectedTab == 1 -> "${favoriteCount} 篇重要的笔记"
         else -> "记录每一个灵感"
     }
@@ -177,6 +197,9 @@ fun HomeScreen(
                                 imageVector = if (searchActive) AppIcons.Close else AppIcons.Search,
                                 contentDescription = if (searchActive) "关闭搜索" else "搜索",
                             )
+                        }
+                        IconButton(onClick = { showSortDialog = true }) {
+                            Icon(imageVector = AppIcons.Sort, contentDescription = "排序")
                         }
                     }
                     if (selectedTab == 2 && trashNotes.isNotEmpty()) {
@@ -262,7 +285,7 @@ fun HomeScreen(
                     TextField(
                         state = searchState,
                         modifier = Modifier.fillMaxWidth(),
-                        label = "搜索标题、正文或分类",
+                        label = "搜索标题、正文、分类或标签",
                         useLabelAsPlaceholder = true,
                         lineLimits = TextFieldLineLimits.SingleLine,
                         leadingIcon = {
@@ -296,16 +319,43 @@ fun HomeScreen(
                 }
             }
 
+            if (selectedTab != 2 && allTags.isNotEmpty()) {
+                item(key = "tag-filter") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            label = "全部",
+                            selected = selectedTag == null,
+                            onClick = { selectedTag = null },
+                        )
+                        allTags.forEach { tag ->
+                            FilterChip(
+                                label = "#$tag",
+                                selected = selectedTag == tag,
+                                onClick = { selectedTag = if (selectedTag == tag) null else tag },
+                            )
+                        }
+                    }
+                }
+            }
+
             if (filteredNotes.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
                         tab = selectedTab,
                         hasQuery = query.isNotEmpty(),
+                        hasTagFilter = selectedTag != null && selectedTab != 2,
                         onNewNote = onNewNote,
                         onClearSearch = {
                             searchState.clearText()
                             searchActive = false
                         },
+                        onClearTag = { selectedTag = null },
                     )
                 }
             } else {
@@ -413,6 +463,62 @@ fun HomeScreen(
                 }
             }
         }
+
+        OverlayDialog(
+            show = showSortDialog,
+            title = "排序方式",
+            summary = "置顶笔记始终显示在最前面。",
+            onDismissRequest = { showSortDialog = false },
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SortModeLabels.forEachIndexed { index, label ->
+                    Button(
+                        onClick = {
+                            onSortModeChange(index)
+                            showSortDialog = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        minHeight = 42.dp,
+                        insideMargin = PaddingValues(vertical = 10.dp),
+                        colors = if (settings.sortMode == index) {
+                            ButtonDefaults.buttonColorsPrimary()
+                        } else {
+                            ButtonDefaults.buttonColors()
+                        },
+                    ) {
+                        Text(label)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        minHeight = 34.dp,
+        cornerRadius = 17.dp,
+        insideMargin = PaddingValues(horizontal = 13.dp, vertical = 6.dp),
+        colors = if (selected) {
+            ButtonDefaults.buttonColorsPrimary()
+        } else {
+            ButtonDefaults.buttonColors()
+        },
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote1,
+            maxLines = 1,
+        )
     }
 }
 
@@ -424,6 +530,11 @@ private fun NoteCard(
     onDelete: (() -> Unit)? = null,
 ) {
     val paper = rememberResolvedPaper(note.colorIndex)
+    val formatBadge = if (note.format == NoteFormat.CHECKLIST && note.checklistTotal > 0) {
+        "待办 ${note.checklistDone}/${note.checklistTotal}"
+    } else {
+        note.format.shortLabel
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 24.dp,
@@ -463,6 +574,17 @@ private fun NoteCard(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (note.tags.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = note.tags.take(4).joinToString("  ") { "#$it" } +
+                            if (note.tags.size > 4) "  +${note.tags.size - 4}" else "",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = paper.accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             if (note.isFavorite && !note.isDeleted) {
                 Spacer(Modifier.width(10.dp))
@@ -490,6 +612,19 @@ private fun NoteCard(
             ) {
                 Text(
                     text = note.category,
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = paper.accent,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(paper.accent.copy(alpha = 0.09f))
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = formatBadge,
                     style = MiuixTheme.textStyles.footnote2,
                     color = paper.accent,
                 )
@@ -570,8 +705,10 @@ private fun NoteCard(
 private fun EmptyState(
     tab: Int,
     hasQuery: Boolean,
+    hasTagFilter: Boolean,
     onNewNote: () -> Unit,
     onClearSearch: () -> Unit,
+    onClearTag: () -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
     val title: String
@@ -582,6 +719,11 @@ private fun EmptyState(
             title = "没有找到相关笔记"
             message = "换一个关键词试试，或清空搜索条件。"
             icon = AppIcons.Search
+        }
+        hasTagFilter -> {
+            title = "该标签下暂无笔记"
+            message = "试试其他标签，或清除标签筛选查看全部笔记。"
+            icon = AppIcons.Tags
         }
         tab == 1 -> {
             title = "还没有收藏"
@@ -642,6 +784,14 @@ private fun EmptyState(
                     colors = ButtonDefaults.buttonColorsPrimary(),
                 ) {
                     Text("清空搜索")
+                }
+            }
+            hasTagFilter -> {
+                Button(
+                    onClick = onClearTag,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text("清除标签筛选")
                 }
             }
             tab == 0 -> {

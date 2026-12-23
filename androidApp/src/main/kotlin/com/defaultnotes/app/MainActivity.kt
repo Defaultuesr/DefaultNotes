@@ -8,9 +8,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowInsetsControllerCompat
 import com.defaultnotes.app.data.AndroidNoteStorage
+import com.defaultnotes.app.data.AndroidPlatformActions
 
 class MainActivity : ComponentActivity() {
     private val storage by lazy { AndroidNoteStorage(applicationContext) }
+    private val actions by lazy { AndroidPlatformActions(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -18,6 +20,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             App(
                 storage = storage,
+                actions = actions,
                 onDarkThemeChanged = { isDark -> applySystemBars(isDark) },
             )
         }

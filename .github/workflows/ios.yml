@@ -63,8 +63,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ipa/Payload" dist
           cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
           cd "$RUNNER_TEMP/ipa"
-          zip -qry "$GITHUB_WORKSPACE/dist/DefaultNotes-v1.0.0-unsigned.ipa" Payload
-          ls -lh "$GITHUB_WORKSPACE/dist/DefaultNotes-v1.0.0-unsigned.ipa"
+          zip -qry "$GITHUB_WORKSPACE/dist/DefaultNotes-v1.1.0-unsigned.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/dist/DefaultNotes-v1.1.0-unsigned.ipa"
 
       - name: Upload Xcode build log
         if: always()
@@ -78,7 +78,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DefaultNotes-iOS-Unsigned-IPA
-          path: dist/DefaultNotes-v1.0.0-unsigned.ipa
+          path: dist/DefaultNotes-v1.1.0-unsigned.ipa
           if-no-files-found: error
 
       - name: Publish IPA to dist
@@ -86,7 +86,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/DefaultNotes-v1.0.0-unsigned.ipa
+          git add dist/DefaultNotes-v1.1.0-unsigned.ipa
           if ! git diff --cached --quiet; then
             git commit -m "chore: publish unsigned iOS IPA [skip ci]"
             git push

@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,8 +31,13 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.defaultnotes.app.data.PlatformActions
 import com.defaultnotes.app.model.AppSettings
+import com.defaultnotes.app.model.FontScaleLabels
+import com.defaultnotes.app.model.ImportResult
 import com.defaultnotes.app.model.Note
+import com.defaultnotes.app.model.NoteFormat
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -42,29 +48,46 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.SnackbarDuration
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-const val APP_VERSION = "1.0.0"
+const val APP_VERSION = "1.1.0"
 const val MIUIX_VERSION = "0.9.5-rc06"
 
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
     notes: List<Note>,
+    actions: PlatformActions,
     onSettingsChange: (AppSettings) -> Unit,
     onEmptyTrash: () -> Unit,
+    onImportText: (String, NoteFormat) -> ImportResult,
+    onImportBackup: (String) -> ImportResult,
     onBack: () -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
     val uriHandler = LocalUriHandler.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val trashCount = remember(notes) { notes.count { it.isDeleted } }
     val activeCount = notes.size - trashCount
     val favoriteCount = remember(notes) { notes.count { !it.isDeleted && it.isFavorite } }
+    val totalChars = remember(notes) { notes.filter { !it.isDeleted }.sumOf { it.wordCount } }
     var showClearTrashDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
+    var showBackupDialog by remember { mutableStateOf(false) }
+
+    fun showMessage(message: String) {
+        scope.launch {
+            snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Short)
+        }
+    }
 
     val navEventState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
@@ -84,6 +107,7 @@ fun SettingsScreen(
                 },
             )
         },
+        snackbarHost = { SnackbarHost(state = snackbarHostState) },
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -190,6 +214,36 @@ fun SettingsScreen(
                 HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
                 Spacer(Modifier.height(14.dp))
 
+                Text(
+                    text = "正文字号",
+                    style = MiuixTheme.textStyles.title4,
+                    color = scheme.onSurfaceContainer,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "调整编辑与预览时的文字大小。",
+                    style = MiuixTheme.textStyles.body2,
+                    color = scheme.onSurfaceVariantSummary,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FontScaleLabels.forEachIndexed { index, label ->
+                        ThemeOption(
+                            label = label,
+                            selected = settings.fontScale == index,
+                            onClick = { onSettingsChange(settings.copy(fontScale = index)) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
+                Spacer(Modifier.height(14.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -217,6 +271,43 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(14.dp))
             SmallTitle(
+                text = "编辑",
+                insideMargin = PaddingValues(start = 6.dp, bottom = 6.dp),
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 22.dp,
+                insideMargin = PaddingValues(18.dp),
+            ) {
+                Text(
+                    text = "新建笔记的默认格式",
+                    style = MiuixTheme.textStyles.title4,
+                    color = scheme.onSurfaceContainer,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "可在编辑页随时切换。待办清单支持直接勾选完成状态。",
+                    style = MiuixTheme.textStyles.body2,
+                    color = scheme.onSurfaceVariantSummary,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    NoteFormat.entries.forEach { format ->
+                        ThemeOption(
+                            label = format.label,
+                            selected = settings.defaultFormat == format,
+                            onClick = { onSettingsChange(settings.copy(defaultFormat = format)) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            SmallTitle(
                 text = "数据",
                 insideMargin = PaddingValues(start = 6.dp, bottom = 6.dp),
             )
@@ -227,11 +318,11 @@ fun SettingsScreen(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     StatCell(
                         value = activeCount,
-                        label = "全部笔记",
+                        label = "笔记",
                         modifier = Modifier.weight(1f),
                     )
                     StatCell(
@@ -244,10 +335,81 @@ fun SettingsScreen(
                         label = "回收站",
                         modifier = Modifier.weight(1f),
                     )
+                    StatCell(
+                        value = totalChars,
+                        label = "总字数",
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
                 HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
                 Spacer(Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "导入笔记",
+                            style = MiuixTheme.textStyles.title4,
+                            color = scheme.onSurfaceContainer,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "粘贴 Markdown、纯文本或 JSON 备份。",
+                            style = MiuixTheme.textStyles.body2,
+                            color = scheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Button(
+                        onClick = { showImportDialog = true },
+                        minWidth = 76.dp,
+                        minHeight = 38.dp,
+                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                    ) {
+                        Text("导入", style = MiuixTheme.textStyles.button)
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
+                Spacer(Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "导出全部备份",
+                            style = MiuixTheme.textStyles.title4,
+                            color = scheme.onSurfaceContainer,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "生成包含全部笔记与设置的 JSON 备份。",
+                            style = MiuixTheme.textStyles.body2,
+                            color = scheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Button(
+                        onClick = { showBackupDialog = true },
+                        minWidth = 76.dp,
+                        minHeight = 38.dp,
+                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Text("导出", style = MiuixTheme.textStyles.button)
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
+                Spacer(Modifier.height(14.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -295,6 +457,10 @@ fun SettingsScreen(
                 insideMargin = PaddingValues(18.dp),
             ) {
                 InfoRow(label = "版本", value = APP_VERSION)
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
+                Spacer(Modifier.height(12.dp))
+                InfoRow(label = "笔记格式", value = "Markdown / 纯文本 / 待办")
                 Spacer(Modifier.height(12.dp))
                 HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
                 Spacer(Modifier.height(12.dp))
@@ -355,6 +521,32 @@ fun SettingsScreen(
                 }
             }
         }
+
+        if (showImportDialog) {
+            ImportDialog(
+                actions = actions,
+                onDismiss = { showImportDialog = false },
+                onImportText = { text, format ->
+                    val result = onImportText(text, format)
+                    showMessage(result.message)
+                },
+                onImportBackup = { text ->
+                    val result = onImportBackup(text)
+                    showMessage(result.message)
+                },
+                onMessage = { showMessage(it) },
+            )
+        }
+
+        if (showBackupDialog) {
+            ExportBackupDialog(
+                settings = settings,
+                notes = notes,
+                actions = actions,
+                onDismiss = { showBackupDialog = false },
+                onMessage = { showMessage(it) },
+            )
+        }
     }
 }
 
@@ -400,12 +592,14 @@ private fun StatCell(
             text = value.toString(),
             style = MiuixTheme.textStyles.headline1,
             color = scheme.primary,
+            maxLines = 1,
         )
         Spacer(Modifier.height(2.dp))
         Text(
             text = label,
             style = MiuixTheme.textStyles.footnote2,
             color = scheme.onSurfaceVariantSummary,
+            maxLines = 1,
         )
     }
 }
