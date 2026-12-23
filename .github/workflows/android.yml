@@ -44,12 +44,12 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp androidApp/build/outputs/apk/release/androidApp-release.apk dist/DefaultNotes-v1.1.0.apk
-          ls -lh dist/DefaultNotes-v1.1.0.apk
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk dist/DefaultNotes-v1.2.0.apk
+          ls -lh dist/DefaultNotes-v1.2.0.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: DefaultNotes-Android-APK
-          path: dist/DefaultNotes-v1.1.0.apk
+          path: dist/DefaultNotes-v1.2.0.apk
           if-no-files-found: error

@@ -16,57 +16,142 @@ import com.defaultnotes.app.data.PlatformActions
 import com.defaultnotes.app.data.currentTimeMillis
 import com.defaultnotes.app.data.newId
 import com.defaultnotes.app.model.AppData
+import com.defaultnotes.app.model.DocBlock
 import com.defaultnotes.app.model.ImportResult
 import com.defaultnotes.app.model.Note
 import com.defaultnotes.app.model.NoteFormat
+import com.defaultnotes.app.model.OfficeDocument
+import com.defaultnotes.app.model.ParagraphStyle
+import com.defaultnotes.app.model.SheetData
+import com.defaultnotes.app.model.SlideData
+import com.defaultnotes.app.model.importOffice
 import com.defaultnotes.app.model.isTaskLine
+import com.defaultnotes.app.model.normalizeOfficeDocument
+import com.defaultnotes.app.model.officeToPlainText
 import com.defaultnotes.app.model.parseBackup
+import com.defaultnotes.app.ui.AppTheme
 import com.defaultnotes.app.ui.EditorScreen
 import com.defaultnotes.app.ui.HomeScreen
+import com.defaultnotes.app.ui.OfficeEditorScreen
 import com.defaultnotes.app.ui.SettingsScreen
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import top.yukonga.miuix.kmp.theme.ColorSchemeMode
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.ThemeController
 
 private val AppJson = Json {
     ignoreUnknownKeys = true
     encodeDefaults = true
 }
 
-private fun createWelcomeData(): AppData {
+fun createWelcomeData(): AppData {
     val now = currentTimeMillis()
     val welcome = Note(
         id = newId(),
-        title = "欢迎使用 DefaultNotes 1.1",
+        title = "欢迎使用 DefaultNotes 1.2",
         content = """
             ## 你好，欢迎回来
 
-            这里是 DefaultNotes，一个安静、顺手的本地记事本。
+            DefaultNotes 现在可以直接在本地编辑 **Word、Excel 和 PPT** 文档，并能生成标准的 Office 文件导出分享。
 
-            ### 1.1 新功能
-            - **Markdown**：支持标题、粗体、斜体、列表、引用、代码块与分割线
-            - **待办清单**：点击方框即可勾选，卡片上会显示完成进度
-            - **标签**：为笔记添加多个标签，在首页按标签筛选
-            - **导入导出**：支持 Markdown、TXT、HTML 与 JSON 备份
-            - **排序与字号**：按编辑时间、创建时间、标题或字数排序
+            ### 1.2 新功能
+            - **Word 文档**：段落样式（正文、标题、列表）、实时排版预览，导出 `.docx`
+            - **Excel 表格**：多工作表网格编辑、行列增删、剪贴板表格粘贴，导出 `.xlsx`
+            - **PowerPoint 演示**：16:9 幻灯片实时预览、多页编辑，导出 `.pptx`
+            - **本地导入**：打开本机已有的 `.docx` / `.xlsx` / `.pptx` 文件继续编辑
+            - **双界面主题**：设置 → 界面风格，可选 **Miuix 风格** 或 **Material 3**
 
-            > 所有内容都只保存在这台设备上，不会上传云端。
+            > 所有内容只保存在这台设备上，不会上传云端。
 
-            - [x] 打开 DefaultNotes
-            - [ ] 写下第一条属于你的笔记
+            - [x] 打开 DefaultNotes 1.2
+            - [ ] 新建一篇 Word 或 PPT 文档试试
+            - [ ] 在设置页切换 Material 3 界面风格
         """.trimIndent(),
         createdAt = now,
-        updatedAt = now,
+        updatedAt = now - 60_000L,
         isFavorite = true,
         isPinned = true,
         colorIndex = 1,
         category = "灵感",
         format = NoteFormat.MARKDOWN,
-        tags = listOf("欢迎", "更新"),
+        tags = listOf("欢迎", "1.2 更新"),
     )
-    return AppData(notes = listOf(welcome))
+
+    val wordOffice = OfficeDocument(
+        blocks = listOf(
+            DocBlock(ParagraphStyle.HEADING1, "产品季度总结"),
+            DocBlock(ParagraphStyle.NORMAL, "本季度我们完成了离线文档引擎的开发，所有文件均在本地生成与编辑。"),
+            DocBlock(ParagraphStyle.HEADING2, "重点成果"),
+            DocBlock(ParagraphStyle.BULLET, "支持标准 .docx / .xlsx / .pptx 格式导出"),
+            DocBlock(ParagraphStyle.BULLET, "支持导入外部 Office 文件并保留主要结构"),
+            DocBlock(ParagraphStyle.BULLET, "新增 Miuix 与 Material 3 双界面主题"),
+            DocBlock(ParagraphStyle.HEADING2, "下一步计划"),
+            DocBlock(ParagraphStyle.NUMBERED, "收集用户反馈，优化表格编辑体验"),
+            DocBlock(ParagraphStyle.NUMBERED, "完善富文本与更多导出格式"),
+        ),
+    )
+    val wordNote = Note(
+        id = newId(),
+        title = "产品季度总结（Word）",
+        content = officeToPlainText(NoteFormat.WORD, wordOffice),
+        createdAt = now - 300_000L,
+        updatedAt = now - 120_000L,
+        colorIndex = 3,
+        category = "工作",
+        format = NoteFormat.WORD,
+        tags = listOf("Office", "文档"),
+        office = wordOffice,
+    )
+
+    val excelOffice = OfficeDocument(
+        sheets = listOf(
+            SheetData(
+                name = "月度预算",
+                rows = listOf(
+                    listOf("项目", "预算", "实际", "差额"),
+                    listOf("房租", "3500", "3500", "0"),
+                    listOf("餐饮", "1800", "1650", "150"),
+                    listOf("交通", "400", "320", "80"),
+                    listOf("学习", "600", "420", "180"),
+                    listOf("娱乐", "500", "610", "-110"),
+                    listOf("合计", "6800", "6500", "300"),
+                ),
+            ),
+            SheetData(name = "备注", rows = listOf(listOf("说明", "金额单位：元"), listOf("统计月份", "12 月"))),
+        ),
+    )
+    val excelNote = Note(
+        id = newId(),
+        title = "十二月开支表（Excel）",
+        content = officeToPlainText(NoteFormat.EXCEL, excelOffice),
+        createdAt = now - 600_000L,
+        updatedAt = now - 240_000L,
+        colorIndex = 2,
+        category = "生活",
+        format = NoteFormat.EXCEL,
+        tags = listOf("表格", "记账"),
+        office = excelOffice,
+    )
+
+    val pptOffice = OfficeDocument(
+        slides = listOf(
+            SlideData(title = "2026 Q4 项目汇报", body = "DefaultNotes 1.2 版本规划\n本地 Office 编辑能力发布\n跨平台双主题体验"),
+            SlideData(title = "核心亮点", body = "纯本地编辑与存储，隐私安全\n一键导出标准 Office 文件\n支持导入外部文档继续修改"),
+            SlideData(title = "谢谢观看", body = "欢迎提出宝贵建议"),
+        ),
+    )
+    val pptNote = Note(
+        id = newId(),
+        title = "项目汇报演示（PPT）",
+        content = officeToPlainText(NoteFormat.POWERPOINT, pptOffice),
+        createdAt = now - 900_000L,
+        updatedAt = now - 360_000L,
+        colorIndex = 4,
+        category = "工作",
+        format = NoteFormat.POWERPOINT,
+        tags = listOf("演示", "汇报"),
+        office = pptOffice,
+    )
+
+    return AppData(notes = listOf(welcome, wordNote, excelNote, pptNote))
 }
 
 @Composable
@@ -102,17 +187,10 @@ fun App(
         currentOnDarkThemeChanged?.invoke(isDark)
     }
 
-    val controller = remember(settings.themeMode) {
-        ThemeController(
-            colorSchemeMode = when (settings.themeMode) {
-                1 -> ColorSchemeMode.Light
-                2 -> ColorSchemeMode.Dark
-                else -> ColorSchemeMode.System
-            },
-        )
-    }
-
-    MiuixTheme(controller = controller) {
+    AppTheme(
+        themeMode = settings.themeMode,
+        useMaterial3 = settings.uiStyle == 1,
+    ) {
         DefaultNotesRoot(
             data = data,
             actions = actions,
@@ -196,6 +274,7 @@ private fun DefaultNotesRoot(
                     current.add(note)
                     added++
                 }
+
                 note.updatedAt > current[index].updatedAt -> {
                     current[index] = note
                     updated++
@@ -209,13 +288,14 @@ private fun DefaultNotesRoot(
     }
 
     fun importText(text: String, format: NoteFormat): ImportResult {
+        val targetFormat = if (format.isOffice) NoteFormat.PLAIN else format
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return ImportResult(error = "没有可导入的内容")
         val lines = trimmed.lines()
         val firstLine = lines.firstOrNull()?.trim().orEmpty()
         val title = firstLine.removePrefix("#").trim().take(48).ifEmpty { "导入的笔记" }
         val body = if (lines.size > 1) lines.drop(1).joinToString("\n").trim() else trimmed
-        val content = if (format == NoteFormat.CHECKLIST && body.lines().none { isTaskLine(it) }) {
+        val content = if (targetFormat == NoteFormat.CHECKLIST && body.lines().none { isTaskLine(it) }) {
             body.lines().joinToString("\n") { line ->
                 if (line.isBlank()) line else "- [ ] ${line.trim()}"
             }
@@ -231,7 +311,7 @@ private fun DefaultNotesRoot(
             updatedAt = now,
             colorIndex = 1,
             category = "未分类",
-            format = format,
+            format = targetFormat,
             tags = listOf("导入"),
         )
         onDataChange(data.copy(notes = data.notes + note))
@@ -244,6 +324,34 @@ private fun DefaultNotesRoot(
         return mergeImported(parsed.notes)
     }
 
+    fun launchOfficeImport(onMessage: (String) -> Unit) {
+        actions.pickOfficeFile { file ->
+            if (file == null) return@pickOfficeFile
+            try {
+                val imported = importOffice(file.name, file.bytes)
+                val now = currentTimeMillis()
+                val normalized = normalizeOfficeDocument(imported.format, imported.document)
+                val note = Note(
+                    id = newId(),
+                    title = imported.title,
+                    content = officeToPlainText(imported.format, normalized),
+                    createdAt = now,
+                    updatedAt = now,
+                    colorIndex = 3,
+                    category = "未分类",
+                    format = imported.format,
+                    tags = listOf("Office"),
+                    office = normalized,
+                )
+                upsertNote(note)
+                route = "editor:${note.id}"
+                onMessage("已导入「${note.displayTitle}」")
+            } catch (e: Throwable) {
+                onMessage("无法打开文件：${e.message ?: "请确认是有效的 .docx / .xlsx / .pptx"}")
+            }
+        }
+    }
+
     when {
         route == "settings" -> {
             SettingsScreen(
@@ -254,27 +362,52 @@ private fun DefaultNotesRoot(
                 onEmptyTrash = { emptyTrash() },
                 onImportText = { text, format -> importText(text, format) },
                 onImportBackup = { text -> importBackup(text) },
+                onImportOffice = { callback -> launchOfficeImport(callback) },
                 onBack = { route = "home" },
             )
         }
 
-        route.startsWith("editor:") -> {
-            val rawId = route.removePrefix("editor:")
-            val existing = if (rawId == "new") null else data.notes.firstOrNull { it.id == rawId }
-            if (rawId != "new" && existing == null) {
+        route.startsWith("editor:") || route.startsWith("new:") -> {
+            val isNew = route.startsWith("new:")
+            val rawId = if (isNew) route.removePrefix("new:") else route.removePrefix("editor:")
+            val existing = if (isNew) null else data.notes.firstOrNull { it.id == rawId }
+            if (!isNew && existing == null) {
                 LaunchedEffect(rawId) { route = "home" }
             } else {
-                EditorScreen(
-                    existing = existing,
-                    defaultFormat = data.settings.defaultFormat,
-                    showCharCount = data.settings.showCharCount,
-                    fontScale = data.settings.fontScale,
-                    actions = actions,
-                    onSave = { upsertNote(it) },
-                    onDelete = { moveToTrash(it) },
-                    onDuplicate = { duplicateNote(it) },
-                    onBack = { route = "home" },
-                )
+                val initialFormat = if (isNew) {
+                    runCatching { NoteFormat.valueOf(rawId) }.getOrNull()
+                } else {
+                    existing?.format
+                }
+                val defaultTextFormat = data.settings.defaultFormat.let {
+                    if (it.isOffice) NoteFormat.MARKDOWN else it
+                }
+                val safeFormat = initialFormat ?: defaultTextFormat
+                if (safeFormat.isOffice) {
+                    OfficeEditorScreen(
+                        existing = existing,
+                        format = safeFormat,
+                        showCharCount = data.settings.showCharCount,
+                        fontScale = data.settings.fontScale,
+                        actions = actions,
+                        onSave = { upsertNote(it) },
+                        onDelete = { moveToTrash(it) },
+                        onDuplicate = { duplicateNote(it) },
+                        onBack = { route = "home" },
+                    )
+                } else {
+                    EditorScreen(
+                        existing = existing,
+                        defaultFormat = safeFormat,
+                        showCharCount = data.settings.showCharCount,
+                        fontScale = data.settings.fontScale,
+                        actions = actions,
+                        onSave = { upsertNote(it) },
+                        onDelete = { moveToTrash(it) },
+                        onDuplicate = { duplicateNote(it) },
+                        onBack = { route = "home" },
+                    )
+                }
             }
         }
 
@@ -285,7 +418,9 @@ private fun DefaultNotesRoot(
                 selectedTab = selectedTab,
                 onTabSelected = { selectedTab = it },
                 onOpenNote = { route = "editor:${it.id}" },
-                onNewNote = { route = "editor:new" },
+                onNewNote = { route = "new:${data.settings.defaultFormat.name}" },
+                onCreateFormat = { format -> route = "new:${format.name}" },
+                onImportOffice = { callback -> launchOfficeImport(callback) },
                 onOpenSettings = { route = "settings" },
                 onRestore = { restoreNote(it) },
                 onDeletePermanently = { deleteNotePermanently(it) },

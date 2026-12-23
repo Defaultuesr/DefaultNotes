@@ -32,6 +32,7 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.miuix.ui)
             implementation(libs.miuix.icons.symbol)
+            implementation(libs.compose.material3)
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.ui)

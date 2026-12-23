@@ -11,7 +11,23 @@ enum class NoteFormat(
     MARKDOWN("Markdown", "MD", "md"),
     PLAIN("纯文本", "TXT", "txt"),
     CHECKLIST("待办清单", "待办", "md"),
+    WORD("Word 文档", "DOCX", "docx"),
+    POWERPOINT("PowerPoint 演示", "PPTX", "pptx"),
+    EXCEL("Excel 表格", "XLSX", "xlsx");
+
+    val isOffice: Boolean
+        get() = this == WORD || this == POWERPOINT || this == EXCEL
+
+    val mimeType: String
+        get() = when (this) {
+            WORD -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            POWERPOINT -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            EXCEL -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            else -> "text/plain"
+        }
 }
+
+val TextNoteFormats: List<NoteFormat> = listOf(NoteFormat.MARKDOWN, NoteFormat.PLAIN, NoteFormat.CHECKLIST)
 
 private val taskLineRegex = Regex("""^[-*+] \[( |x|X)](\s.*)?$""")
 private val doneTaskRegex = Regex("""^[-*+] \[(x|X)](\s.*)?$""")
@@ -34,6 +50,7 @@ data class Note(
     val category: String = "未分类",
     val format: NoteFormat = NoteFormat.MARKDOWN,
     val tags: List<String> = emptyList(),
+    val office: OfficeDocument? = null,
 ) {
     val isDeleted: Boolean get() = deletedAt != null
 
@@ -41,7 +58,7 @@ data class Note(
         get() = title.trim().ifEmpty { "无标题笔记" }
 
     val preview: String
-        get() = content.lineSequence()
+        get() = if (office != null && format.isOffice) officeSummary(format, office) else content.lineSequence()
             .map { line ->
                 var text = line.trim()
                 text = text.removePrefix("- [x] ").removePrefix("- [X] ").removePrefix("- [ ] ")
@@ -71,6 +88,7 @@ data class AppSettings(
     val sortMode: Int = 0, // 0 = updated, 1 = created, 2 = title, 3 = length
     val fontScale: Int = 1, // 0 = small, 1 = normal, 2 = large
     val defaultFormat: NoteFormat = NoteFormat.MARKDOWN,
+    val uiStyle: Int = 0, // 0 = Miuix, 1 = Material 3
 )
 
 @Serializable

@@ -19,9 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,34 +38,10 @@ import com.defaultnotes.app.model.AppSettings
 import com.defaultnotes.app.model.Note
 import com.defaultnotes.app.model.NoteFormat
 import com.defaultnotes.app.model.SortModeLabels
+import com.defaultnotes.app.model.TextNoteFormats
+import com.defaultnotes.app.model.officeToPlainText
 import com.defaultnotes.app.model.sortNotes
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Badge
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.FabPosition
-import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SnackbarDuration
-import top.yukonga.miuix.kmp.basic.SnackbarHost
-import top.yukonga.miuix.kmp.basic.SnackbarHostState
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
 fun HomeScreen(
@@ -79,30 +51,33 @@ fun HomeScreen(
     onTabSelected: (Int) -> Unit,
     onOpenNote: (Note) -> Unit,
     onNewNote: () -> Unit,
+    onCreateFormat: (NoteFormat) -> Unit,
+    onImportOffice: (onMessage: (String) -> Unit) -> Unit,
     onOpenSettings: () -> Unit,
     onRestore: (Note) -> Unit,
     onDeletePermanently: (Note) -> Unit,
     onEmptyTrash: () -> Unit,
     onSortModeChange: (Int) -> Unit,
 ) {
-    val scheme = MiuixTheme.colorScheme
-    val snackbarHostState = remember { SnackbarHostState() }
+    val palette = appColors()
+    val styles = appTextStyles()
+    val snackbarHostState = rememberAppSnackbarHostState()
     val scope = rememberCoroutineScope()
-    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
 
     var searchActive by rememberSaveable { mutableStateOf(false) }
-    val searchState = rememberTextFieldState()
-    val query = searchState.text.toString().trim()
+    var queryText by rememberSaveable { mutableStateOf("") }
+    val query = queryText.trim()
 
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<Note?>(null) }
     var showClearTrashDialog by remember { mutableStateOf(false) }
     var showSortDialog by remember { mutableStateOf(false) }
+    var showCreateDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedTab) {
         if (selectedTab == 2) {
             searchActive = false
-            searchState.clearText()
+            queryText = ""
         }
     }
 
@@ -129,8 +104,13 @@ fun HomeScreen(
     }
     val filteredNotes = if (selectedTab != 2 && query.isNotEmpty()) {
         tagFilteredNotes.filter { note ->
+            val searchable = if (note.office != null && note.format.isOffice) {
+                note.content + "\n" + officeToPlainText(note.format, note.office)
+            } else {
+                note.content
+            }
             note.displayTitle.contains(query, ignoreCase = true) ||
-                note.content.contains(query, ignoreCase = true) ||
+                searchable.contains(query, ignoreCase = true) ||
                 note.category.contains(query, ignoreCase = true) ||
                 note.tags.any { it.contains(query, ignoreCase = true) }
         }
@@ -158,120 +138,99 @@ fun HomeScreen(
         query.isNotEmpty() -> "找到 ${filteredNotes.size} 篇笔记"
         selectedTag != null -> "#$selectedTag · ${filteredNotes.size} 篇笔记"
         selectedTab == 1 -> "${favoriteCount} 篇重要的笔记"
-        else -> "记录每一个灵感"
+        else -> "${activeNotes.size} 篇笔记 · 支持 Word / Excel / PPT"
     }
 
     fun showMessage(message: String) {
         scope.launch {
-            snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Short)
+            snackbarHostState.showSnackbar(message)
         }
     }
 
-    val favoriteBadge: (@Composable () -> Unit)? = if (favoriteCount > 0) {
-        { Badge { Text(if (favoriteCount > 99) "99+" else "$favoriteCount") } }
-    } else {
-        null
-    }
-    val trashBadge: (@Composable () -> Unit)? = if (trashNotes.isNotEmpty()) {
-        { Badge { Text(if (trashNotes.size > 99) "99+" else "${trashNotes.size}") } }
-    } else {
-        null
-    }
-
-    Scaffold(
+    AppScaffold(
         topBar = {
-            TopAppBar(
+            AppHomeTopBar(
                 title = pageTitle,
-                largeTitle = pageTitle,
                 subtitle = subtitle,
-                scrollBehavior = scrollBehavior,
                 actions = {
                     if (selectedTab != 2) {
-                        IconButton(
+                        AppIconButton(
                             onClick = {
                                 searchActive = !searchActive
-                                if (!searchActive) searchState.clearText()
+                                if (!searchActive) queryText = ""
                             },
                         ) {
-                            Icon(
+                            AppIcon(
                                 imageVector = if (searchActive) AppIcons.Close else AppIcons.Search,
                                 contentDescription = if (searchActive) "关闭搜索" else "搜索",
                             )
                         }
-                        IconButton(onClick = { showSortDialog = true }) {
-                            Icon(imageVector = AppIcons.Sort, contentDescription = "排序")
+                        AppIconButton(onClick = { showSortDialog = true }) {
+                            AppIcon(imageVector = AppIcons.Sort, contentDescription = "排序")
                         }
                     }
                     if (selectedTab == 2 && trashNotes.isNotEmpty()) {
-                        IconButton(onClick = { showClearTrashDialog = true }) {
-                            Icon(imageVector = AppIcons.Delete, contentDescription = "清空回收站")
+                        AppIconButton(onClick = { showClearTrashDialog = true }) {
+                            AppIcon(imageVector = AppIcons.Delete, contentDescription = "清空回收站")
                         }
                     }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(imageVector = AppIcons.Settings, contentDescription = "设置")
+                    AppIconButton(onClick = onOpenSettings) {
+                        AppIcon(imageVector = AppIcons.Settings, contentDescription = "设置")
                     }
                 },
             )
         },
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
+            AppNavigationBar {
+                AppNavigationBarItem(
                     selected = selectedTab == 0,
                     onClick = { onTabSelected(0) },
                     icon = if (selectedTab == 0) AppIcons.NotesFill else AppIcons.Notes,
                     label = "笔记",
                 )
-                NavigationBarItem(
+                AppNavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { onTabSelected(1) },
                     icon = if (selectedTab == 1) AppIcons.FavoriteFill else AppIcons.Favorite,
                     label = "收藏",
-                    badge = favoriteBadge,
+                    badgeCount = favoriteCount,
                 )
-                NavigationBarItem(
+                AppNavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { onTabSelected(2) },
                     icon = AppIcons.Delete,
                     label = "回收站",
-                    badge = trashBadge,
+                    badgeCount = trashNotes.size,
                 )
             }
         },
         floatingActionButton = {
             if (selectedTab != 2) {
-                FloatingActionButton(
-                    onClick = onNewNote,
-                    shape = RoundedCornerShape(22.dp),
-                    minWidth = 138.dp,
-                    minHeight = 58.dp,
-                ) {
+                AppFab(onClick = { showCreateDialog = true }) {
                     Row(
                         modifier = Modifier.padding(horizontal = 18.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = AppIcons.Add,
                             contentDescription = null,
-                            tint = scheme.onPrimary,
+                            tint = if (isMaterialUi()) palette.onPrimaryContainer else palette.onPrimary,
                             modifier = Modifier.size(22.dp),
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "新建笔记",
-                            style = MiuixTheme.textStyles.button,
-                            color = scheme.onPrimary,
+                        AppText(
+                            text = "新建",
+                            style = styles.button,
+                            color = if (isMaterialUi()) palette.onPrimaryContainer else palette.onPrimary,
                         )
                     }
                 }
             }
         },
-        floatingActionButtonPosition = FabPosition.End,
-        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(state = snackbarHostState) },
     ) { paddingValues ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
@@ -282,38 +241,21 @@ fun HomeScreen(
         ) {
             if (searchActive && selectedTab != 2) {
                 item(key = "search-field") {
-                    TextField(
-                        state = searchState,
+                    AppTextField(
+                        value = queryText,
+                        onValueChange = { queryText = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = "搜索标题、正文、分类或标签",
-                        useLabelAsPlaceholder = true,
-                        lineLimits = TextFieldLineLimits.SingleLine,
+                        singleLine = true,
                         leadingIcon = {
-                            Icon(
+                            AppIcon(
                                 imageVector = AppIcons.Search,
                                 contentDescription = null,
-                                tint = scheme.onSurfaceVariantSummary,
+                                tint = palette.onSurfaceVariant,
                                 modifier = Modifier
-                                    .padding(start = 14.dp)
-                                    .size(21.dp),
+                                    .padding(start = 10.dp)
+                                    .size(20.dp),
                             )
-                        },
-                        trailingIcon = if (query.isNotEmpty()) {
-                            {
-                                IconButton(
-                                    onClick = { searchState.clearText() },
-                                    minWidth = 42.dp,
-                                    minHeight = 42.dp,
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.Close,
-                                        contentDescription = "清除搜索",
-                                        modifier = Modifier.size(19.dp),
-                                    )
-                                }
-                            }
-                        } else {
-                            null
                         },
                     )
                 }
@@ -328,13 +270,13 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FilterChip(
+                        TagChip(
                             label = "全部",
                             selected = selectedTag == null,
                             onClick = { selectedTag = null },
                         )
                         allTags.forEach { tag ->
-                            FilterChip(
+                            TagChip(
                                 label = "#$tag",
                                 selected = selectedTag == tag,
                                 onClick = { selectedTag = if (selectedTag == tag) null else tag },
@@ -350,9 +292,9 @@ fun HomeScreen(
                         tab = selectedTab,
                         hasQuery = query.isNotEmpty(),
                         hasTagFilter = selectedTag != null && selectedTab != 2,
-                        onNewNote = onNewNote,
+                        onNewNote = { showCreateDialog = true },
                         onClearSearch = {
-                            searchState.clearText()
+                            queryText = ""
                             searchActive = false
                         },
                         onClearTag = { selectedTag = null },
@@ -361,24 +303,21 @@ fun HomeScreen(
             } else {
                 if (pinnedNotes.isNotEmpty()) {
                     item(key = "pinned-header") {
-                        SmallTitle(
+                        AppSectionTitle(
                             text = if (selectedTab == 1) "置顶收藏" else "置顶",
-                            insideMargin = PaddingValues(start = 6.dp, top = 6.dp, bottom = 0.dp),
+                            modifier = Modifier.padding(top = 6.dp),
                         )
                     }
                     items(items = pinnedNotes, key = { "pinned-${it.id}" }) { note ->
-                        NoteCard(
-                            note = note,
-                            onClick = { onOpenNote(note) },
-                        )
+                        NoteCard(note = note, onClick = { onOpenNote(note) })
                     }
                 }
                 if (regularNotes.isNotEmpty()) {
                     if (pinnedNotes.isNotEmpty()) {
                         item(key = "regular-header") {
-                            SmallTitle(
+                            AppSectionTitle(
                                 text = if (selectedTab == 2) "已删除" else "笔记",
-                                insideMargin = PaddingValues(start = 6.dp, top = 6.dp, bottom = 0.dp),
+                                modifier = Modifier.padding(top = 6.dp),
                             )
                         }
                     }
@@ -394,17 +333,77 @@ fun HomeScreen(
                                 onDelete = { pendingDelete = note },
                             )
                         } else {
-                            NoteCard(
-                                note = note,
-                                onClick = { onOpenNote(note) },
-                            )
+                            NoteCard(note = note, onClick = { onOpenNote(note) })
                         }
                     }
                 }
             }
         }
 
-        OverlayDialog(
+        AppDialog(
+            show = showCreateDialog,
+            title = "新建或导入",
+            summary = "选择笔记格式或本地 Office 文档。",
+            onDismissRequest = { showCreateDialog = false },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+                TextNoteFormats.forEach { format ->
+                    AppButton(
+                        onClick = {
+                            showCreateDialog = false
+                            onCreateFormat(format)
+                        },
+                        primary = format == settings.defaultFormat,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        AppText(text = format.label + if (format.extension == "md") "（.md）" else "（.txt）")
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OfficeCreateCard(
+                        title = "Word",
+                        subtitle = ".docx 文档",
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            showCreateDialog = false
+                            onCreateFormat(NoteFormat.WORD)
+                        },
+                    )
+                    OfficeCreateCard(
+                        title = "Excel",
+                        subtitle = ".xlsx 表格",
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            showCreateDialog = false
+                            onCreateFormat(NoteFormat.EXCEL)
+                        },
+                    )
+                    OfficeCreateCard(
+                        title = "PPT",
+                        subtitle = ".pptx 演示",
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            showCreateDialog = false
+                            onCreateFormat(NoteFormat.POWERPOINT)
+                        },
+                    )
+                }
+                AppButton(
+                    onClick = {
+                        showCreateDialog = false
+                        onImportOffice { message -> showMessage(message) }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    AppIcon(AppIcons.Import, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    AppText("导入本机 Office 文件（.docx / .xlsx / .pptx）")
+                }
+            }
+        }
+
+        AppDialog(
             show = pendingDelete != null,
             title = "彻底删除？",
             summary = "「${pendingDelete?.displayTitle.orEmpty()}」将被永久删除，无法恢复。",
@@ -414,12 +413,12 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TextButton(
+                AppTextButton(
                     text = "取消",
                     onClick = { pendingDelete = null },
                     modifier = Modifier.weight(1f),
                 )
-                Button(
+                AppButton(
                     onClick = {
                         pendingDelete?.let {
                             onDeletePermanently(it)
@@ -427,15 +426,15 @@ fun HomeScreen(
                         }
                         pendingDelete = null
                     },
+                    primary = true,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
                 ) {
-                    Text("彻底删除")
+                    AppText("彻底删除")
                 }
             }
         }
 
-        OverlayDialog(
+        AppDialog(
             show = showClearTrashDialog,
             title = "清空回收站？",
             summary = "回收站中的 ${trashNotes.size} 篇笔记将被彻底删除，且无法恢复。",
@@ -445,26 +444,26 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TextButton(
+                AppTextButton(
                     text = "取消",
                     onClick = { showClearTrashDialog = false },
                     modifier = Modifier.weight(1f),
                 )
-                Button(
+                AppButton(
                     onClick = {
                         onEmptyTrash()
                         showClearTrashDialog = false
                         showMessage("回收站已清空")
                     },
+                    primary = true,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
                 ) {
-                    Text("清空")
+                    AppText("清空")
                 }
             }
         }
 
-        OverlayDialog(
+        AppDialog(
             show = showSortDialog,
             title = "排序方式",
             summary = "置顶笔记始终显示在最前面。",
@@ -475,21 +474,15 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SortModeLabels.forEachIndexed { index, label ->
-                    Button(
+                    AppButton(
                         onClick = {
                             onSortModeChange(index)
                             showSortDialog = false
                         },
+                        primary = settings.sortMode == index,
                         modifier = Modifier.fillMaxWidth(),
-                        minHeight = 42.dp,
-                        insideMargin = PaddingValues(vertical = 10.dp),
-                        colors = if (settings.sortMode == index) {
-                            ButtonDefaults.buttonColorsPrimary()
-                        } else {
-                            ButtonDefaults.buttonColors()
-                        },
                     ) {
-                        Text(label)
+                        AppText(label)
                     }
                 }
             }
@@ -498,27 +491,30 @@ fun HomeScreen(
 }
 
 @Composable
-private fun FilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Button(
+private fun OfficeCreateCard(title: String, subtitle: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    AppCard(
+        modifier = modifier,
         onClick = onClick,
-        minHeight = 34.dp,
-        cornerRadius = 17.dp,
-        insideMargin = PaddingValues(horizontal = 13.dp, vertical = 6.dp),
-        colors = if (selected) {
-            ButtonDefaults.buttonColorsPrimary()
-        } else {
-            ButtonDefaults.buttonColors()
-        },
+        cornerRadius = 16.dp,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
+        colors = appCardColors(color = appColors().surfaceVariant),
     ) {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.footnote1,
-            maxLines = 1,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+            AppText(text = title, style = appTextStyles().title3, color = appColors().primary)
+            Spacer(Modifier.height(4.dp))
+            AppText(text = subtitle, style = appTextStyles().footnote2, color = appColors().onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun TagChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    AppButton(
+        onClick = onClick,
+        primary = selected,
+        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 6.dp),
+    ) {
+        AppText(text = label, style = appTextStyles().footnote1, maxLines = 1)
     }
 }
 
@@ -530,27 +526,24 @@ private fun NoteCard(
     onDelete: (() -> Unit)? = null,
 ) {
     val paper = rememberResolvedPaper(note.colorIndex)
-    val formatBadge = if (note.format == NoteFormat.CHECKLIST && note.checklistTotal > 0) {
-        "待办 ${note.checklistDone}/${note.checklistTotal}"
-    } else {
-        note.format.shortLabel
+    val styles = appTextStyles()
+    val formatBadge = when {
+        note.format.isOffice -> note.format.shortLabel
+        note.format == NoteFormat.CHECKLIST && note.checklistTotal > 0 -> "待办 ${note.checklistDone}/${note.checklistTotal}"
+        else -> note.format.shortLabel
     }
-    Card(
+    AppCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 24.dp,
-        insideMargin = PaddingValues(18.dp),
-        colors = CardDefaults.defaultColors(
-            color = paper.background,
-            contentColor = paper.content,
-        ),
-        pressFeedbackType = if (onClick != null) PressFeedbackType.Sink else PressFeedbackType.None,
+        contentPadding = PaddingValues(18.dp),
         onClick = onClick,
+        colors = appCardColors(color = paper.background, contentColor = paper.content),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (note.isPinned && !note.isDeleted) {
-                        Icon(
+                        AppIcon(
                             imageVector = AppIcons.Pin,
                             contentDescription = "已置顶",
                             tint = paper.accent,
@@ -558,28 +551,28 @@ private fun NoteCard(
                         )
                         Spacer(Modifier.width(6.dp))
                     }
-                    Text(
+                    AppText(
                         text = note.displayTitle,
-                        style = MiuixTheme.textStyles.title3,
+                        style = styles.title3,
                         color = paper.content,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(
+                AppText(
                     text = note.preview,
-                    style = MiuixTheme.textStyles.body2,
+                    style = styles.body2,
                     color = paper.secondary,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (note.tags.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Text(
+                    AppText(
                         text = note.tags.take(4).joinToString("  ") { "#$it" } +
                             if (note.tags.size > 4) "  +${note.tags.size - 4}" else "",
-                        style = MiuixTheme.textStyles.footnote2,
+                        style = styles.footnote2,
                         color = paper.accent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -588,7 +581,7 @@ private fun NoteCard(
             }
             if (note.isFavorite && !note.isDeleted) {
                 Spacer(Modifier.width(10.dp))
-                Icon(
+                AppIcon(
                     imageVector = AppIcons.FavoriteFill,
                     contentDescription = "已收藏",
                     tint = paper.accent,
@@ -610,40 +603,36 @@ private fun NoteCard(
                     .background(paper.accent.copy(alpha = 0.15f))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
-                Text(
-                    text = note.category,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = paper.accent,
-                )
+                AppText(text = note.category, style = styles.footnote2, color = paper.accent)
             }
             Spacer(Modifier.width(8.dp))
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(paper.accent.copy(alpha = 0.09f))
+                    .background(paper.accent.copy(alpha = if (note.format.isOffice) 0.22f else 0.09f))
                     .padding(horizontal = 9.dp, vertical = 4.dp),
             ) {
-                Text(
+                AppText(
                     text = formatBadge,
-                    style = MiuixTheme.textStyles.footnote2,
+                    style = styles.footnote2,
                     color = paper.accent,
                 )
             }
             Spacer(Modifier.width(10.dp))
-            Text(
+            AppText(
                 text = if (note.isDeleted) {
                     "删除于 ${formatRelativeTime(note.deletedAt ?: note.updatedAt)}"
                 } else {
                     "编辑于 ${formatRelativeTime(note.updatedAt)}"
                 },
-                style = MiuixTheme.textStyles.footnote2,
+                style = styles.footnote2,
                 color = paper.secondary,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!note.isDeleted) {
-                Icon(
+                AppIcon(
                     imageVector = AppIcons.Edit,
                     contentDescription = null,
                     tint = paper.secondary,
@@ -654,47 +643,26 @@ private fun NoteCard(
 
         if (note.isDeleted && onRestore != null && onDelete != null) {
             Spacer(Modifier.height(14.dp))
-            HorizontalDivider(color = paper.secondary.copy(alpha = 0.16f))
+            AppDivider(color = paper.secondary.copy(alpha = 0.16f))
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Button(
+                AppButton(
                     onClick = onRestore,
                     modifier = Modifier.weight(1f),
-                    minHeight = 40.dp,
-                    insideMargin = PaddingValues(vertical = 9.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        color = paper.accent.copy(alpha = 0.16f),
-                        contentColor = paper.accent,
-                    ),
+                    contentPadding = PaddingValues(vertical = 9.dp),
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Undo,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("恢复", style = MiuixTheme.textStyles.button)
+                    AppText("恢复", style = styles.button)
                 }
-                Button(
+                AppButton(
                     onClick = onDelete,
+                    danger = true,
                     modifier = Modifier.weight(1f),
-                    minHeight = 40.dp,
-                    insideMargin = PaddingValues(vertical = 9.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        color = paper.secondary.copy(alpha = 0.12f),
-                        contentColor = paper.content,
-                    ),
+                    contentPadding = PaddingValues(vertical = 9.dp),
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Delete,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("彻底删除", style = MiuixTheme.textStyles.button)
+                    AppText("彻底删除", style = styles.button)
                 }
             }
         }
@@ -710,7 +678,8 @@ private fun EmptyState(
     onClearSearch: () -> Unit,
     onClearTag: () -> Unit,
 ) {
-    val scheme = MiuixTheme.colorScheme
+    val palette = appColors()
+    val styles = appTextStyles()
     val title: String
     val message: String
     val icon: androidx.compose.ui.graphics.vector.ImageVector
@@ -737,7 +706,7 @@ private fun EmptyState(
         }
         else -> {
             title = "开始记录第一件事"
-            message = "灵感、待办、心情，都可以安静地写在这里。所有内容只保存在本机。"
+            message = "灵感、待办、Word 文档、Excel 表格与 PPT 演示，都可以安静地保存在本机。"
             icon = AppIcons.NotesFill
         }
     }
@@ -752,62 +721,20 @@ private fun EmptyState(
             modifier = Modifier
                 .size(92.dp)
                 .clip(CircleShape)
-                .background(scheme.primary.copy(alpha = 0.10f)),
+                .background(palette.primary.copy(alpha = 0.10f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = scheme.primary,
-                modifier = Modifier.size(42.dp),
-            )
+            AppIcon(imageVector = icon, contentDescription = null, tint = palette.primary, modifier = Modifier.size(42.dp))
         }
         Spacer(Modifier.height(22.dp))
-        Text(
-            text = title,
-            style = MiuixTheme.textStyles.title2,
-            color = scheme.onBackground,
-            textAlign = TextAlign.Center,
-        )
+        AppText(text = title, style = styles.title2, color = palette.onBackground, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = message,
-            style = MiuixTheme.textStyles.body2,
-            color = scheme.onSurfaceVariantSummary,
-            textAlign = TextAlign.Center,
-        )
+        AppText(text = message, style = styles.body2, color = palette.onSurfaceVariant, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
         when {
-            hasQuery -> {
-                Button(
-                    onClick = onClearSearch,
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                ) {
-                    Text("清空搜索")
-                }
-            }
-            hasTagFilter -> {
-                Button(
-                    onClick = onClearTag,
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                ) {
-                    Text("清除标签筛选")
-                }
-            }
-            tab == 0 -> {
-                Button(
-                    onClick = onNewNote,
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("新建第一篇笔记")
-                }
-            }
+            hasQuery -> AppButton(onClick = onClearSearch, primary = true) { AppText("清空搜索") }
+            hasTagFilter -> AppButton(onClick = onClearTag, primary = true) { AppText("清除标签筛选") }
+            tab == 0 -> AppButton(onClick = onNewNote, primary = true) { AppText("新建第一篇内容") }
         }
     }
 }

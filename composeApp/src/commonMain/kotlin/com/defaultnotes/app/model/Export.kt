@@ -105,10 +105,65 @@ fun markdownToHtml(content: String): String = buildString {
 }
 
 fun noteToHtml(note: Note): String {
-    val body = if (note.format == NoteFormat.PLAIN) {
-        "<p>" + escapeHtml(note.content.trim()).replace("\n", "<br>\n") + "</p>"
-    } else {
-        markdownToHtml(note.content.trim())
+    val office = note.office
+    val body = when {
+        office != null && note.format == NoteFormat.WORD -> buildString {
+            var listType = ""
+            fun closeList() {
+                if (listType.isNotEmpty()) {
+                    append("</$listType>\n")
+                    listType = ""
+                }
+            }
+            office.blocks.forEach { block ->
+                val tag = when (block.style) {
+                    ParagraphStyle.BULLET -> "ul"
+                    ParagraphStyle.NUMBERED -> "ol"
+                    else -> ""
+                }
+                if (tag != listType) {
+                    closeList()
+                    if (tag.isNotEmpty()) {
+                        append("<$tag>\n")
+                        listType = tag
+                    }
+                }
+                when (block.style) {
+                    ParagraphStyle.HEADING1 -> append("<h2>").append(inlineToHtml(block.text)).append("</h2>\n")
+                    ParagraphStyle.HEADING2 -> append("<h3>").append(inlineToHtml(block.text)).append("</h3>\n")
+                    ParagraphStyle.BULLET, ParagraphStyle.NUMBERED -> append("<li>").append(inlineToHtml(block.text)).append("</li>\n")
+                    ParagraphStyle.NORMAL -> if (block.text.isNotBlank()) {
+                        append("<p>").append(inlineToHtml(block.text).replace("\n", "<br>\n")).append("</p>\n")
+                    }
+                }
+            }
+            closeList()
+        }
+
+        office != null && note.format == NoteFormat.EXCEL -> buildString {
+            office.sheets.forEach { sheet ->
+                append("<h2>").append(escapeHtml(sheet.name)).append("</h2>\n<table>\n")
+                sheet.rows.filter { row -> row.any { it.isNotBlank() } }.forEach { row ->
+                    append("<tr>")
+                    row.forEach { cell -> append("<td>").append(inlineToHtml(cell)).append("</td>") }
+                    append("</tr>\n")
+                }
+                append("</table>\n")
+            }
+        }
+
+        office != null && note.format == NoteFormat.POWERPOINT -> buildString {
+            office.slides.forEachIndexed { index, slide ->
+                append("<section><h2>").append(index + 1).append(". ").append(inlineToHtml(slide.title)).append("</h2>\n<ul>\n")
+                slide.body.lines().filter { it.isNotBlank() }.forEach { line ->
+                    append("<li>").append(inlineToHtml(line.trim())).append("</li>\n")
+                }
+                append("</ul></section>\n")
+            }
+        }
+
+        note.format == NoteFormat.PLAIN -> "<p>" + escapeHtml(note.content.trim()).replace("\n", "<br>\n") + "</p>"
+        else -> markdownToHtml(note.content.trim())
     }
     val meta = buildString {
         append(escapeHtml(note.category))
@@ -135,6 +190,8 @@ fun noteToHtml(note: Note): String {
         pre { background: rgba(128,128,128,.12); padding: 16px; border-radius: 12px; overflow: auto; }
         pre code { background: none; padding: 0; }
         hr { border: none; border-top: 1px solid rgba(128,128,128,.3); margin: 2em 0; }
+table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+td { border: 1px solid rgba(128,128,128,.35); padding: 7px 11px; }
         .task { display: flex; gap: 8px; align-items: flex-start; margin: .35em 0; }
         .bullet, .numbered { margin: .3em 0; }
         a { color: #c96a00; }

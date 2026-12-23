@@ -32,17 +32,14 @@ import com.defaultnotes.app.model.Note
 import com.defaultnotes.app.model.NoteFormat
 import com.defaultnotes.app.model.backupToJson
 import com.defaultnotes.app.model.detectNoteFormat
+import com.defaultnotes.app.model.exportOffice
 import com.defaultnotes.app.model.noteToHtml
 import com.defaultnotes.app.model.noteToJson
 import com.defaultnotes.app.model.noteToMarkdown
 import com.defaultnotes.app.model.noteToPlainText
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.defaultnotes.app.model.officeFileName
+import com.defaultnotes.app.model.officeToCsv
+import com.defaultnotes.app.model.officeToPlainText
 
 @Composable
 private fun OptionChip(
@@ -50,44 +47,38 @@ private fun OptionChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Button(
+    AppButton(
         onClick = onClick,
-        minHeight = 34.dp,
-        cornerRadius = 17.dp,
-        insideMargin = PaddingValues(horizontal = 13.dp, vertical = 6.dp),
-        colors = if (selected) {
-            ButtonDefaults.buttonColorsPrimary()
-        } else {
-            ButtonDefaults.buttonColors()
-        },
+        primary = selected,
+        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
     ) {
-        Text(
+        AppText(
             text = label,
-            style = MiuixTheme.textStyles.footnote1,
+            style = appTextStyles().footnote1,
             maxLines = 1,
         )
     }
 }
 
 @Composable
-private fun PreviewBox(text: String, height: Int = 190) {
-    val scheme = MiuixTheme.colorScheme
+private fun PreviewBox(text: String, height: Int = 180) {
+    val palette = appColors()
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(height.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(scheme.surfaceVariant)
+            .background(palette.surfaceVariant)
             .verticalScroll(rememberScrollState())
             .padding(12.dp),
     ) {
-        Text(
+        AppText(
             text = text,
-            style = MiuixTheme.textStyles.footnote2.copy(
+            style = appTextStyles().footnote2.copy(
                 fontFamily = FontFamily.Monospace,
                 lineHeight = 18.sp,
             ),
-            color = scheme.onSurfaceContainer,
+            color = palette.onSurface,
         )
     }
 }
@@ -99,24 +90,38 @@ fun ExportNoteDialog(
     onDismiss: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
+    val office = note.office
+    val isOffice = note.format.isOffice && office != null
     var selectedFormat by remember { mutableIntStateOf(0) }
-    val formatLabels = listOf("Markdown", "纯文本", "HTML", "JSON")
+
+    val formatLabels = if (isOffice && note.format == NoteFormat.EXCEL) {
+        listOf("CSV", "纯文本", "HTML", "JSON")
+    } else {
+        listOf("Markdown", "纯文本", "HTML", "JSON")
+    }
     val text = remember(note, selectedFormat) {
         when (selectedFormat) {
-            0 -> noteToMarkdown(note)
+            0 -> if (isOffice && note.format == NoteFormat.EXCEL) officeToCsv(office!!) else noteToMarkdown(note)
             1 -> noteToPlainText(note)
             2 -> noteToHtml(note)
             else -> noteToJson(note)
         }
     }
 
-    OverlayDialog(
+    AppDialog(
         show = true,
         title = "导出与分享",
-        summary = "选择格式后复制到剪贴板，或通过系统分享发送。",
+        summary = if (isOffice) "导出为原生 Office 文件，或导出文本格式。" else "选择格式后复制到剪贴板，或通过系统分享发送。",
         onDismissRequest = onDismiss,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
+            if (isOffice && office != null) {
+                NativeFileButtons(note, office, actions, onMessage)
+                Spacer(Modifier.height(14.dp))
+                AppDivider()
+                Spacer(Modifier.height(12.dp))
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -138,7 +143,7 @@ fun ExportNoteDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TextButton(
+                AppTextButton(
                     text = "复制",
                     onClick = {
                         actions.copyText(text)
@@ -146,13 +151,67 @@ fun ExportNoteDialog(
                     },
                     modifier = Modifier.weight(1f),
                 )
-                Button(
+                AppButton(
                     onClick = { actions.shareText(note.displayTitle, text) },
+                    primary = true,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
                 ) {
-                    Text("分享")
+                    AppText("分享文本")
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeFileButtons(
+    note: Note,
+    office: com.defaultnotes.app.model.OfficeDocument,
+    actions: PlatformActions,
+    onMessage: (String) -> Unit,
+) {
+    val palette = appColors()
+    val styles = appTextStyles()
+    val nativeName = officeFileName(note.title.ifBlank { note.displayTitle }, note.format)
+    val nativeBytes = remember(note, office) { exportOffice(note.format, note.title, office) }
+    val kb = nativeBytes.size / 1024.0
+    val sizeText = if (kb < 10) "${(kb * 10).toInt() / 10.0} KB" else "${kb.toInt()} KB"
+    Column(modifier = Modifier.fillMaxWidth()) {
+        AppText(
+            text = "原生文件：$nativeName（$sizeText）",
+            style = styles.title4,
+            color = palette.onSurface,
+        )
+        AppText(
+            text = "可用 Microsoft Office、WPS、Pages/Numbers/Keynote 等应用直接打开编辑。",
+            style = styles.footnote2,
+            color = palette.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AppButton(
+                onClick = {
+                    val message = actions.saveFile(nativeName, nativeBytes, note.format.mimeType)
+                    onMessage(message)
+                },
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+            ) {
+                AppText("保存文件", style = styles.footnote1)
+            }
+            AppButton(
+                onClick = {
+                    val error = actions.shareFile(nativeName, nativeBytes, note.format.mimeType)
+                    onMessage(error ?: "已打开系统分享面板，可发送或用 Office 应用打开")
+                },
+                primary = true,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+            ) {
+                AppText("分享文件", style = styles.footnote1)
             }
         }
     }
@@ -169,10 +228,10 @@ fun ExportBackupDialog(
     val text = remember(settings, notes) {
         backupToJson(AppData(notes = notes, settings = settings))
     }
-    OverlayDialog(
+    AppDialog(
         show = true,
         title = "导出全部备份",
-        summary = "JSON 备份包含全部笔记、回收站与设置，可用于恢复或迁移。",
+        summary = "JSON 备份包含全部笔记（含 Office 文档）、回收站与设置，可用于恢复或迁移。",
         onDismissRequest = onDismiss,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -182,7 +241,7 @@ fun ExportBackupDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TextButton(
+                AppTextButton(
                     text = "复制",
                     onClick = {
                         actions.copyText(text)
@@ -190,12 +249,12 @@ fun ExportBackupDialog(
                     },
                     modifier = Modifier.weight(1f),
                 )
-                Button(
+                AppButton(
                     onClick = { actions.shareText("DefaultNotes 备份", text) },
+                    primary = true,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
                 ) {
-                    Text("分享")
+                    AppText("分享")
                 }
             }
         }
@@ -208,16 +267,17 @@ fun ImportDialog(
     onDismiss: () -> Unit,
     onImportText: (String, NoteFormat) -> Unit,
     onImportBackup: (String) -> Unit,
+    onImportOffice: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
     var text by remember { mutableStateOf("") }
     var formatChoice by remember { mutableIntStateOf(-1) }
     val formatOptions = listOf("自动识别", "纯文本", "Markdown", "待办清单")
 
-    OverlayDialog(
+    AppDialog(
         show = true,
         title = "导入笔记",
-        summary = "粘贴 Markdown、纯文本，或 JSON 备份后导入。",
+        summary = "粘贴文本导入，或从本机选择 Word / Excel / PPT 文件。",
         onDismissRequest = onDismiss,
     ) {
         Column(
@@ -225,11 +285,24 @@ fun ImportDialog(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
         ) {
+            AppButton(
+                onClick = {
+                    onDismiss()
+                    onImportOffice()
+                },
+                primary = true,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AppText("选择本地 Office 文件（.docx / .xlsx / .pptx）", style = appTextStyles().footnote1)
+            }
+            Spacer(Modifier.height(14.dp))
+            AppDivider()
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TextButton(
+                AppTextButton(
                     text = "从剪贴板粘贴",
                     onClick = {
                         val clip = actions.readClipboard()
@@ -242,7 +315,7 @@ fun ImportDialog(
                     modifier = Modifier.weight(1f),
                 )
                 if (text.isNotEmpty()) {
-                    TextButton(
+                    AppTextButton(
                         text = "清空",
                         onClick = { text = "" },
                         modifier = Modifier.weight(1f),
@@ -250,15 +323,14 @@ fun ImportDialog(
                 }
             }
             Spacer(Modifier.height(4.dp))
-            TextField(
+            AppTextField(
                 value = text,
                 onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = "粘贴要导入的内容…",
-                useLabelAsPlaceholder = true,
+                label = "粘贴 Markdown、纯文本或 JSON 备份…",
                 minLines = 4,
                 maxLines = 6,
-                textStyle = MiuixTheme.textStyles.body2,
+                textStyle = appTextStyles().body2,
             )
             Spacer(Modifier.height(10.dp))
             Row(
@@ -280,7 +352,7 @@ fun ImportDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TextButton(
+                AppTextButton(
                     text = "恢复 JSON 备份",
                     onClick = {
                         val trimmed = text.trim()
@@ -293,21 +365,22 @@ fun ImportDialog(
                     },
                     modifier = Modifier.weight(1f),
                 )
-                Button(
+                AppButton(
                     onClick = {
-                        val format = if (formatChoice < 0) {
-                            detectNoteFormat(text)
-                        } else {
-                            NoteFormat.entries.getOrElse(formatChoice) { NoteFormat.MARKDOWN }
+                        val format = when (formatChoice) {
+                            0 -> NoteFormat.PLAIN
+                            1 -> NoteFormat.MARKDOWN
+                            2 -> NoteFormat.CHECKLIST
+                            else -> detectNoteFormat(text)
                         }
                         onImportText(text, format)
                         onDismiss()
                     },
                     enabled = text.isNotBlank(),
+                    primary = true,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
                 ) {
-                    Text("导入为笔记")
+                    AppText("导入为笔记")
                 }
             }
         }

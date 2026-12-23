@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowInsetsControllerCompat
 import com.defaultnotes.app.data.AndroidNoteStorage
@@ -12,10 +13,19 @@ import com.defaultnotes.app.data.AndroidPlatformActions
 
 class MainActivity : ComponentActivity() {
     private val storage by lazy { AndroidNoteStorage(applicationContext) }
-    private val actions by lazy { AndroidPlatformActions(applicationContext) }
+    private lateinit var actions: AndroidPlatformActions
+    private val openDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (::actions.isInitialized) actions.onDocumentPicked(uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        actions = AndroidPlatformActions(
+            applicationContext,
+            launchDocumentPicker = { openDocumentLauncher.launch(arrayOf("*/*")) },
+        )
         enableEdgeToEdge()
         setContent {
             App(

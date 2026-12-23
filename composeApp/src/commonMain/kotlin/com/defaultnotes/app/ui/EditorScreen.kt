@@ -21,8 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +37,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
@@ -52,25 +49,14 @@ import com.defaultnotes.app.data.platformFormatTime
 import com.defaultnotes.app.model.Note
 import com.defaultnotes.app.model.NoteCategories
 import com.defaultnotes.app.model.NoteFormat
+import com.defaultnotes.app.model.TextNoteFormats
 import com.defaultnotes.app.model.fontScaleFactor
 import com.defaultnotes.app.model.isTaskDone
 import com.defaultnotes.app.model.isTaskLine
 import com.defaultnotes.app.model.toggleTaskLine
 import kotlinx.coroutines.delay
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+@Suppress("DEPRECATION")
 @Composable
 fun EditorScreen(
     existing: Note?,
@@ -84,19 +70,21 @@ fun EditorScreen(
     onBack: () -> Unit,
     initialPreview: Boolean = false,
 ) {
-    val scheme = MiuixTheme.colorScheme
+    val palette = appColors()
+    val styles = appTextStyles()
     val noteId = rememberSaveable { existing?.id ?: newId() }
     val createdAt = rememberSaveable { existing?.createdAt ?: currentTimeMillis() }
 
-    val titleState = rememberTextFieldState(initialText = existing?.title.orEmpty())
+    var title by rememberSaveable { mutableStateOf(existing?.title.orEmpty()) }
     var contentValue by remember { mutableStateOf(TextFieldValue(existing?.content.orEmpty())) }
 
     var isFavorite by rememberSaveable { mutableStateOf(existing?.isFavorite ?: false) }
     var isPinned by rememberSaveable { mutableStateOf(existing?.isPinned ?: false) }
     var colorIndex by rememberSaveable { mutableIntStateOf((existing?.colorIndex ?: 1).coerceIn(0, NotePapers.lastIndex)) }
     var category by rememberSaveable { mutableStateOf(existing?.category ?: NoteCategories.first()) }
-    var formatOrdinal by rememberSaveable { mutableIntStateOf((existing?.format ?: defaultFormat).ordinal) }
-    val format = NoteFormat.entries.getOrElse(formatOrdinal) { NoteFormat.MARKDOWN }
+    val safeDefault = if (defaultFormat.isOffice) NoteFormat.MARKDOWN else defaultFormat
+    val initialFormat = (existing?.format ?: safeDefault).let { if (it.isOffice) NoteFormat.MARKDOWN else it }
+    var format by rememberSaveable { mutableStateOf(initialFormat) }
     var tags by remember { mutableStateOf(existing?.tags ?: emptyList()) }
     var preview by rememberSaveable { mutableStateOf(initialPreview) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -107,11 +95,10 @@ fun EditorScreen(
     var savedAt by remember { mutableStateOf(0L) }
     var notice by remember { mutableStateOf<String?>(null) }
 
-    val title = titleState.text.toString()
     val content = contentValue.text
     val charCount = remember(content) { content.count { !it.isWhitespace() } }
     val scale = fontScaleFactor(fontScale)
-    val baseSize = (MiuixTheme.textStyles.paragraph.fontSize.value * scale).sp
+    val baseSize = (styles.paragraph.fontSize.value * scale).sp
     val paper = rememberResolvedPaper(colorIndex)
     val taskTotal = remember(content) { content.lines().count { isTaskLine(it) } }
     val taskDone = remember(content) { content.lines().count { isTaskDone(it) } }
@@ -184,7 +171,7 @@ fun EditorScreen(
     }
 
     fun selectFormat(next: NoteFormat) {
-        formatOrdinal = next.ordinal
+        format = next
         if (next == NoteFormat.CHECKLIST && contentValue.text.isBlank()) {
             contentValue = TextFieldValue("- [ ] ", TextRange(6))
         } else if (next != NoteFormat.CHECKLIST && contentValue.text == "- [ ] ") {
@@ -206,49 +193,42 @@ fun EditorScreen(
         onBackCompleted = { finish() },
     )
 
-    Scaffold(
+    AppScaffold(
         topBar = {
-            SmallTopAppBar(
+            AppSmallTopBar(
                 title = if (existing == null) "新建笔记" else "编辑笔记",
                 navigationIcon = {
-                    IconButton(onClick = { finish() }) {
-                        Icon(imageVector = AppIcons.Back, contentDescription = "返回")
+                    AppIconButton(onClick = { finish() }) {
+                        AppIcon(imageVector = AppIcons.Back, contentDescription = "返回")
                     }
                 },
                 actions = {
-                    IconButton(onClick = { preview = !preview }) {
-                        Icon(
+                    AppIconButton(onClick = { preview = !preview }) {
+                        AppIcon(
                             imageVector = AppIcons.Preview,
                             contentDescription = if (preview) "返回编辑" else "预览",
-                            tint = if (preview) scheme.primary else scheme.onSurface,
+                            tint = if (preview) palette.primary else palette.onSurface,
                         )
                     }
                     if (existing == null) {
-                        TextButton(
-                            text = "完成",
-                            onClick = { finish() },
-                        )
+                        AppTextButton(text = "完成", onClick = { finish() })
                     } else {
-                        IconButton(onClick = { isFavorite = !isFavorite }) {
-                            Icon(
+                        AppIconButton(onClick = { isFavorite = !isFavorite }) {
+                            AppIcon(
                                 imageVector = if (isFavorite) AppIcons.FavoriteFill else AppIcons.Favorite,
                                 contentDescription = if (isFavorite) "取消收藏" else "收藏",
-                                tint = if (isFavorite) scheme.primary else scheme.onSurface,
+                                tint = if (isFavorite) palette.primary else palette.onSurface,
                             )
                         }
-                        IconButton(onClick = { isPinned = !isPinned }) {
-                            Icon(
+                        AppIconButton(onClick = { isPinned = !isPinned }) {
+                            AppIcon(
                                 imageVector = if (isPinned) AppIcons.Pin else AppIcons.Unpin,
                                 contentDescription = if (isPinned) "取消置顶" else "置顶",
-                                tint = if (isPinned) scheme.primary else scheme.onSurface,
+                                tint = if (isPinned) palette.primary else palette.onSurface,
                             )
                         }
-                        IconButton(onClick = { showMoreDialog = true }) {
-                            Icon(
-                                imageVector = AppIcons.More,
-                                contentDescription = "更多操作",
-                                tint = scheme.onSurface,
-                            )
+                        AppIconButton(onClick = { showMoreDialog = true }) {
+                            AppIcon(imageVector = AppIcons.More, contentDescription = "更多操作")
                         }
                     }
                 },
@@ -264,15 +244,13 @@ fun EditorScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.height(10.dp))
-            TextField(
-                state = titleState,
+            AppTextField(
+                value = title,
+                onValueChange = { title = it },
                 modifier = Modifier.fillMaxWidth(),
-                insideMargin = DpSize(16.dp, 14.dp),
-                cornerRadius = 18.dp,
                 label = "标题",
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                textStyle = MiuixTheme.textStyles.headline2,
+                singleLine = true,
+                textStyle = styles.headline2,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             )
 
@@ -284,29 +262,19 @@ fun EditorScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
+                AppText(
                     text = "格式",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = styles.footnote1,
+                    color = palette.onSurfaceVariant,
                     modifier = Modifier.width(34.dp),
                 )
-                NoteFormat.entries.forEach { item ->
-                    val selected = format == item
-                    Button(
+                TextNoteFormats.forEach { item ->
+                    AppButton(
                         onClick = { selectFormat(item) },
-                        minHeight = 36.dp,
-                        cornerRadius = 18.dp,
-                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        colors = if (selected) {
-                            ButtonDefaults.buttonColorsPrimary()
-                        } else {
-                            ButtonDefaults.buttonColors()
-                        },
+                        primary = format == item,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
                     ) {
-                        Text(
-                            text = item.label,
-                            style = MiuixTheme.textStyles.footnote1,
-                        )
+                        AppText(text = item.label, style = styles.footnote1)
                     }
                 }
             }
@@ -319,29 +287,19 @@ fun EditorScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
+                AppText(
                     text = "分类",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = styles.footnote1,
+                    color = palette.onSurfaceVariant,
                     modifier = Modifier.width(34.dp),
                 )
                 NoteCategories.forEach { item ->
-                    val selected = category == item
-                    Button(
+                    AppButton(
                         onClick = { category = item },
-                        minHeight = 36.dp,
-                        cornerRadius = 18.dp,
-                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        colors = if (selected) {
-                            ButtonDefaults.buttonColorsPrimary()
-                        } else {
-                            ButtonDefaults.buttonColors()
-                        },
+                        primary = category == item,
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
                     ) {
-                        Text(
-                            text = item,
-                            style = MiuixTheme.textStyles.footnote1,
-                        )
+                        AppText(text = item, style = styles.footnote1)
                     }
                 }
             }
@@ -354,102 +312,88 @@ fun EditorScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
+                AppText(
                     text = "标签",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = styles.footnote1,
+                    color = palette.onSurfaceVariant,
                     modifier = Modifier.width(34.dp),
                 )
                 tags.forEach { tag ->
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(scheme.primary.copy(alpha = 0.12f))
-                            .clickable { tags = tags - tag }
-                            .padding(start = 11.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            .background(palette.primaryContainer)
+                            .padding(start = 11.dp, end = 9.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "#$tag",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = scheme.primary,
-                        )
+                        AppText(text = "#$tag", style = styles.footnote1, color = palette.onPrimaryContainer)
                         Spacer(Modifier.width(4.dp))
-                        Icon(
-                            imageVector = AppIcons.Close,
-                            contentDescription = "移除标签 $tag",
-                            tint = scheme.primary,
-                            modifier = Modifier.size(13.dp),
+                        AppText(
+                            text = "×",
+                            style = styles.footnote1,
+                            color = palette.primary,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { tags = tags - tag }
+                                .padding(horizontal = 4.dp),
                         )
                     }
                 }
-                Button(
+                AppButton(
                     onClick = {
                         tagInput = ""
                         showTagDialog = true
                     },
-                    minHeight = 34.dp,
-                    cornerRadius = 17.dp,
-                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text("添加", style = MiuixTheme.textStyles.footnote1)
+                    AppText(text = "+ 添加", style = styles.footnote1)
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                AppText(
                     text = "纸张",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = styles.footnote1,
+                    color = palette.onSurfaceVariant,
                     modifier = Modifier.width(34.dp),
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    NotePapers.forEachIndexed { index, _ ->
-                        val itemPaper = rememberResolvedPaper(index)
-                        val selected = index == colorIndex
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(itemPaper.background)
-                                .border(
-                                    width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) scheme.primary else scheme.outline.copy(alpha = 0.35f),
-                                    shape = CircleShape,
-                                )
-                                .clickable { colorIndex = index },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (selected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(itemPaper.accent),
-                                )
-                            }
+                NotePapers.forEachIndexed { index, _ ->
+                    val itemPaper = rememberResolvedPaper(index)
+                    val selected = index == colorIndex
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 10.dp)
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(itemPaper.background)
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) palette.primary else palette.outline.copy(alpha = 0.35f),
+                                shape = CircleShape,
+                            )
+                            .clickable { colorIndex = index },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(itemPaper.accent),
+                            )
                         }
                     }
                 }
                 Spacer(Modifier.weight(1f))
                 if (showCharCount) {
-                    Text(
+                    AppText(
                         text = "$charCount 字",
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = scheme.onSurfaceVariantSummary,
+                        style = styles.footnote2,
+                        color = palette.onSurfaceVariant,
                         textAlign = TextAlign.End,
                     )
                 }
@@ -488,20 +432,12 @@ fun EditorScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Button(
+                        AppButton(
                             onClick = { appendLine("- [ ] ") },
-                            minHeight = 34.dp,
-                            cornerRadius = 17.dp,
-                            insideMargin = PaddingValues(horizontal = 13.dp, vertical = 6.dp),
-                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            primary = true,
+                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
                         ) {
-                            Icon(
-                                imageVector = AppIcons.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("添加待办", style = MiuixTheme.textStyles.footnote1)
+                            AppText("添加待办", style = styles.footnote1)
                         }
                         EditorTool("清除已完成") {
                             val newText = contentValue.text.lines()
@@ -509,33 +445,30 @@ fun EditorScreen(
                                 .joinToString("\n")
                             replaceContent(newText, newText.length)
                         }
-                        Text(
+                        AppText(
                             text = if (taskTotal > 0) "$taskDone/$taskTotal 已完成" else "还没有待办",
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = scheme.onSurfaceVariantSummary,
+                            style = styles.footnote2,
+                            color = palette.onSurfaceVariant,
                         )
                     }
                 }
 
-                NoteFormat.PLAIN -> {
-                    Text(
+                else -> {
+                    AppText(
                         text = "纯文本模式：不会解析 Markdown 标记，适合快速记录。",
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = scheme.onSurfaceVariantSummary,
+                        style = styles.footnote2,
+                        color = palette.onSurfaceVariant,
                     )
                 }
             }
 
             Spacer(Modifier.height(12.dp))
             if (preview) {
-                Card(
+                AppCard(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 20.dp,
-                    insideMargin = PaddingValues(18.dp),
-                    colors = CardDefaults.defaultColors(
-                        color = paper.background,
-                        contentColor = paper.content,
-                    ),
+                    contentPadding = PaddingValues(18.dp),
+                    colors = appCardColors(color = paper.background, contentColor = paper.content),
                 ) {
                     MarkdownContent(
                         content = content,
@@ -549,21 +482,18 @@ fun EditorScreen(
                     )
                 }
             } else {
-                TextField(
+                AppTextFieldValue(
                     value = contentValue,
                     onValueChange = { contentValue = it },
                     modifier = Modifier.fillMaxWidth(),
-                    insideMargin = DpSize(16.dp, 16.dp),
-                    cornerRadius = 20.dp,
                     label = when (format) {
                         NoteFormat.MARKDOWN -> "开始书写… 支持 Markdown 语法"
                         NoteFormat.PLAIN -> "开始书写…"
-                        NoteFormat.CHECKLIST -> "每行一个待办，例如：- [ ] 买牛奶"
+                        else -> "每行一个待办，例如：- [ ] 买牛奶"
                     },
-                    useLabelAsPlaceholder = true,
                     minLines = 14,
                     maxLines = 40,
-                    textStyle = MiuixTheme.textStyles.paragraph.copy(
+                    textStyle = styles.paragraph.copy(
                         fontSize = baseSize,
                         lineHeight = baseSize * 1.6f,
                     ),
@@ -571,21 +501,21 @@ fun EditorScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            Text(
+            AppText(
                 text = notice ?: when {
                     savedAt > 0 -> "已自动保存 · ${platformFormatTime(savedAt)}"
                     preview -> "预览模式：点击待办方框可切换完成状态。"
                     else -> "内容会自动保存在本机，返回列表后仍可继续编辑。"
                 },
-                style = MiuixTheme.textStyles.footnote2,
-                color = if (notice != null) scheme.primary else scheme.onSurfaceVariantSummary,
+                style = styles.footnote2,
+                color = if (notice != null) palette.primary else palette.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(28.dp))
         }
 
-        OverlayDialog(
+        AppDialog(
             show = showDeleteDialog,
             title = "移到回收站？",
             summary = "「${existing?.displayTitle ?: "这篇笔记"}」会移到回收站，可随时恢复。",
@@ -595,26 +525,26 @@ fun EditorScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TextButton(
+                AppTextButton(
                     text = "取消",
                     onClick = { showDeleteDialog = false },
                     modifier = Modifier.weight(1f),
                 )
-                Button(
+                AppButton(
                     onClick = {
                         showDeleteDialog = false
                         existing?.let(onDelete)
                         onBack()
                     },
+                    primary = true,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
                 ) {
-                    Text("移到回收站")
+                    AppText("移到回收站")
                 }
             }
         }
 
-        OverlayDialog(
+        AppDialog(
             show = showMoreDialog,
             title = "更多操作",
             summary = existing?.displayTitle,
@@ -624,78 +554,56 @@ fun EditorScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Button(
+                AppButton(
                     onClick = {
                         showMoreDialog = false
                         showExportDialog = true
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = 42.dp,
-                    insideMargin = PaddingValues(vertical = 10.dp),
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Export,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    AppIcon(AppIcons.Export, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("导出与分享")
+                    AppText("导出与分享")
                 }
-                Button(
+                AppButton(
                     onClick = {
                         showMoreDialog = false
                         onDuplicate(buildNote())
                         onBack()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = 42.dp,
-                    insideMargin = PaddingValues(vertical = 10.dp),
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Copy,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    AppIcon(AppIcons.Copy, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("另存为副本")
+                    AppText("另存为副本")
                 }
-                Button(
+                AppButton(
                     onClick = {
                         showMoreDialog = false
                         showDeleteDialog = true
                     },
+                    danger = true,
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = 42.dp,
-                    insideMargin = PaddingValues(vertical = 10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        color = scheme.error.copy(alpha = 0.12f),
-                        contentColor = scheme.error,
-                    ),
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Delete,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    AppIcon(AppIcons.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = palette.error)
                     Spacer(Modifier.width(8.dp))
-                    Text("移到回收站")
+                    AppText("移到回收站", color = palette.error)
                 }
             }
         }
 
-        OverlayDialog(
+        AppDialog(
             show = showTagDialog,
             title = "添加标签",
             summary = "用标签整理笔记，最多添加 8 个。",
             onDismissRequest = { showTagDialog = false },
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                TextField(
+                AppTextField(
                     value = tagInput,
                     onValueChange = { tagInput = it.take(16) },
                     modifier = Modifier.fillMaxWidth(),
                     label = "标签名称",
-                    useLabelAsPlaceholder = true,
                     singleLine = true,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -703,12 +611,12 @@ fun EditorScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    TextButton(
+                    AppTextButton(
                         text = "取消",
                         onClick = { showTagDialog = false },
                         modifier = Modifier.weight(1f),
                     )
-                    Button(
+                    AppButton(
                         onClick = {
                             val tag = tagInput.trim().trimStart('#').trim().take(16)
                             when {
@@ -721,10 +629,10 @@ fun EditorScreen(
                             showTagDialog = false
                         },
                         enabled = tagInput.trim().isNotEmpty(),
+                        primary = true,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColorsPrimary(),
                     ) {
-                        Text("添加")
+                        AppText("添加")
                     }
                 }
             }
@@ -743,15 +651,13 @@ fun EditorScreen(
 
 @Composable
 private fun EditorTool(label: String, onClick: () -> Unit) {
-    Button(
+    AppButton(
         onClick = onClick,
-        minHeight = 34.dp,
-        cornerRadius = 17.dp,
-        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
     ) {
-        Text(
+        AppText(
             text = label,
-            style = MiuixTheme.textStyles.footnote1,
+            style = appTextStyles().footnote1,
             maxLines = 1,
         )
     }

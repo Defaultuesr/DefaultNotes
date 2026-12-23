@@ -37,27 +37,10 @@ import com.defaultnotes.app.model.FontScaleLabels
 import com.defaultnotes.app.model.ImportResult
 import com.defaultnotes.app.model.Note
 import com.defaultnotes.app.model.NoteFormat
+import com.defaultnotes.app.model.TextNoteFormats
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.SnackbarDuration
-import top.yukonga.miuix.kmp.basic.SnackbarHost
-import top.yukonga.miuix.kmp.basic.SnackbarHostState
-import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-const val APP_VERSION = "1.1.0"
+const val APP_VERSION = "1.2.0"
 const val MIUIX_VERSION = "0.9.5-rc06"
 
 @Composable
@@ -69,15 +52,18 @@ fun SettingsScreen(
     onEmptyTrash: () -> Unit,
     onImportText: (String, NoteFormat) -> ImportResult,
     onImportBackup: (String) -> ImportResult,
+    onImportOffice: (onMessage: (String) -> Unit) -> Unit,
     onBack: () -> Unit,
 ) {
-    val scheme = MiuixTheme.colorScheme
+    val palette = appColors()
+    val styles = appTextStyles()
     val uriHandler = LocalUriHandler.current
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = rememberAppSnackbarHostState()
     val scope = rememberCoroutineScope()
     val trashCount = remember(notes) { notes.count { it.isDeleted } }
     val activeCount = notes.size - trashCount
     val favoriteCount = remember(notes) { notes.count { !it.isDeleted && it.isFavorite } }
+    val officeCount = remember(notes) { notes.count { !it.isDeleted && it.format.isOffice } }
     val totalChars = remember(notes) { notes.filter { !it.isDeleted }.sumOf { it.wordCount } }
     var showClearTrashDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
@@ -85,7 +71,7 @@ fun SettingsScreen(
 
     fun showMessage(message: String) {
         scope.launch {
-            snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Short)
+            snackbarHostState.showSnackbar(message)
         }
     }
 
@@ -96,18 +82,18 @@ fun SettingsScreen(
         onBackCompleted = onBack,
     )
 
-    Scaffold(
+    AppScaffold(
         topBar = {
-            SmallTopAppBar(
+            AppSmallTopBar(
                 title = "设置",
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(imageVector = AppIcons.Back, contentDescription = "返回")
+                    AppIconButton(onClick = onBack) {
+                        AppIcon(AppIcons.Back, contentDescription = "返回")
                     }
                 },
             )
         },
-        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(state = snackbarHostState) },
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -118,72 +104,104 @@ fun SettingsScreen(
         ) {
             Spacer(Modifier.height(10.dp))
 
-            Card(
+            AppCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 24.dp,
-                insideMargin = PaddingValues(22.dp),
-                colors = CardDefaults.defaultColors(
-                    color = scheme.primary,
-                    contentColor = scheme.onPrimary,
-                ),
+                contentPadding = PaddingValues(22.dp),
+                colors = appCardColors(color = palette.primary, contentColor = palette.onPrimary),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
                             .size(58.dp)
                             .clip(CircleShape)
-                            .background(scheme.onPrimary.copy(alpha = 0.16f)),
+                            .background(palette.onPrimary.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = AppIcons.NotesFill,
                             contentDescription = null,
-                            tint = scheme.onPrimary,
+                            tint = palette.onPrimary,
                             modifier = Modifier.size(30.dp),
                         )
                     }
                     Spacer(Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        AppText(
                             text = "DefaultNotes",
-                            style = MiuixTheme.textStyles.title2,
-                            color = scheme.onPrimary,
+                            style = styles.title2,
+                            color = palette.onPrimary,
                         )
                         Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "简洁、安静的本地记事本",
-                            style = MiuixTheme.textStyles.body2,
-                            color = scheme.onPrimary.copy(alpha = 0.86f),
+                        AppText(
+                            text = "笔记 · Word · Excel · PowerPoint 本地编辑",
+                            style = styles.body2,
+                            color = palette.onPrimary.copy(alpha = 0.88f),
                         )
                     }
-                    Text(
+                    AppText(
                         text = "v$APP_VERSION",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = scheme.onPrimary.copy(alpha = 0.86f),
+                        style = styles.footnote1,
+                        color = palette.onPrimary.copy(alpha = 0.88f),
                     )
                 }
             }
 
             Spacer(Modifier.height(14.dp))
-            SmallTitle(
-                text = "外观",
-                insideMargin = PaddingValues(start = 6.dp, bottom = 6.dp),
-            )
-            Card(
+            AppSectionTitle(text = "外观")
+            AppCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 22.dp,
-                insideMargin = PaddingValues(18.dp),
+                contentPadding = PaddingValues(18.dp),
             ) {
-                Text(
-                    text = "主题模式",
-                    style = MiuixTheme.textStyles.title4,
-                    color = scheme.onSurfaceContainer,
+                AppText(
+                    text = "界面风格",
+                    style = styles.title4,
+                    color = palette.onSurface,
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(
+                AppText(
+                    text = if (settings.uiStyle == 1) {
+                        "当前为 Material 3（Material You）风格，选择后立即切换全应用组件。"
+                    } else {
+                        "当前为 Miuix 风格（澎湃 OS 质感圆角卡片与滑块），选择后立即生效。"
+                    },
+                    style = styles.body2,
+                    color = palette.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ThemeOption(
+                        label = "Miuix 风格",
+                        selected = settings.uiStyle == 0,
+                        onClick = { onSettingsChange(settings.copy(uiStyle = 0)) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ThemeOption(
+                        label = "Material 3",
+                        selected = settings.uiStyle == 1,
+                        onClick = { onSettingsChange(settings.copy(uiStyle = 1)) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
+
+                AppText(
+                    text = "主题模式",
+                    style = styles.title4,
+                    color = palette.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                AppText(
                     text = "跟随系统，或固定使用浅色 / 深色外观。",
-                    style = MiuixTheme.textStyles.body2,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = styles.body2,
+                    color = palette.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(14.dp))
                 Row(
@@ -211,19 +229,19 @@ fun SettingsScreen(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
+                AppDivider()
                 Spacer(Modifier.height(14.dp))
 
-                Text(
+                AppText(
                     text = "正文字号",
-                    style = MiuixTheme.textStyles.title4,
-                    color = scheme.onSurfaceContainer,
+                    style = styles.title4,
+                    color = palette.onSurface,
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(
+                AppText(
                     text = "调整编辑与预览时的文字大小。",
-                    style = MiuixTheme.textStyles.body2,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = styles.body2,
+                    color = palette.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -241,7 +259,7 @@ fun SettingsScreen(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
+                AppDivider()
                 Spacer(Modifier.height(14.dp))
 
                 Row(
@@ -249,20 +267,20 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        AppText(
                             text = "显示字数统计",
-                            style = MiuixTheme.textStyles.title4,
-                            color = scheme.onSurfaceContainer,
+                            style = styles.title4,
+                            color = palette.onSurface,
                         )
                         Spacer(Modifier.height(4.dp))
-                        Text(
+                        AppText(
                             text = "在编辑页实时统计正文中的非空白字符。",
-                            style = MiuixTheme.textStyles.body2,
-                            color = scheme.onSurfaceVariantSummary,
+                            style = styles.body2,
+                            color = palette.onSurfaceVariant,
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Switch(
+                    AppSwitch(
                         checked = settings.showCharCount,
                         onCheckedChange = { onSettingsChange(settings.copy(showCharCount = it)) },
                     )
@@ -270,32 +288,29 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(14.dp))
-            SmallTitle(
-                text = "编辑",
-                insideMargin = PaddingValues(start = 6.dp, bottom = 6.dp),
-            )
-            Card(
+            AppSectionTitle(text = "编辑")
+            AppCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 22.dp,
-                insideMargin = PaddingValues(18.dp),
+                contentPadding = PaddingValues(18.dp),
             ) {
-                Text(
-                    text = "新建笔记的默认格式",
-                    style = MiuixTheme.textStyles.title4,
-                    color = scheme.onSurfaceContainer,
+                AppText(
+                    text = "新建文本笔记的默认格式",
+                    style = styles.title4,
+                    color = palette.onSurface,
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "可在编辑页随时切换。待办清单支持直接勾选完成状态。",
-                    style = MiuixTheme.textStyles.body2,
-                    color = scheme.onSurfaceVariantSummary,
+                AppText(
+                    text = "Word、Excel、PPT 文档可在首页点击「新建」单独创建。",
+                    style = styles.body2,
+                    color = palette.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    NoteFormat.entries.forEach { format ->
+                    TextNoteFormats.forEach { format ->
                         ThemeOption(
                             label = format.label,
                             selected = settings.defaultFormat == format,
@@ -307,170 +322,96 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(14.dp))
-            SmallTitle(
-                text = "数据",
-                insideMargin = PaddingValues(start = 6.dp, bottom = 6.dp),
-            )
-            Card(
+            AppSectionTitle(text = "数据")
+            AppCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 22.dp,
-                insideMargin = PaddingValues(18.dp),
+                contentPadding = PaddingValues(18.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    StatCell(
-                        value = activeCount,
-                        label = "笔记",
-                        modifier = Modifier.weight(1f),
-                    )
-                    StatCell(
-                        value = favoriteCount,
-                        label = "收藏",
-                        modifier = Modifier.weight(1f),
-                    )
-                    StatCell(
-                        value = trashCount,
-                        label = "回收站",
-                        modifier = Modifier.weight(1f),
-                    )
-                    StatCell(
-                        value = totalChars,
-                        label = "总字数",
-                        modifier = Modifier.weight(1f),
-                    )
+                    StatCell(value = activeCount, label = "笔记", modifier = Modifier.weight(1f))
+                    StatCell(value = officeCount, label = "Office", modifier = Modifier.weight(1f))
+                    StatCell(value = favoriteCount, label = "收藏", modifier = Modifier.weight(1f))
+                    StatCell(value = trashCount, label = "回收站", modifier = Modifier.weight(1f))
                 }
+                Spacer(Modifier.height(6.dp))
+                AppText(
+                    text = "非空白字符合计 $totalChars 字",
+                    style = styles.footnote2,
+                    color = palette.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
                 Spacer(Modifier.height(16.dp))
-                HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
+                AppDivider()
                 Spacer(Modifier.height(14.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "导入笔记",
-                            style = MiuixTheme.textStyles.title4,
-                            color = scheme.onSurfaceContainer,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "粘贴 Markdown、纯文本或 JSON 备份。",
-                            style = MiuixTheme.textStyles.body2,
-                            color = scheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Button(
-                        onClick = { showImportDialog = true },
-                        minWidth = 76.dp,
-                        minHeight = 38.dp,
-                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                    ) {
-                        Text("导入", style = MiuixTheme.textStyles.button)
-                    }
-                }
-
+                ActionRow(
+                    title = "导入本地 Office 文件",
+                    subtitle = "打开本机 .docx / .xlsx / .pptx 文件进行编辑。",
+                    buttonText = "选择文件",
+                    primary = true,
+                    onClick = { onImportOffice { message -> showMessage(message) } },
+                )
                 Spacer(Modifier.height(14.dp))
-                HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
+                AppDivider()
                 Spacer(Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "导出全部备份",
-                            style = MiuixTheme.textStyles.title4,
-                            color = scheme.onSurfaceContainer,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "生成包含全部笔记与设置的 JSON 备份。",
-                            style = MiuixTheme.textStyles.body2,
-                            color = scheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Button(
-                        onClick = { showBackupDialog = true },
-                        minWidth = 76.dp,
-                        minHeight = 38.dp,
-                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    ) {
-                        Text("导出", style = MiuixTheme.textStyles.button)
-                    }
-                }
-
+                ActionRow(
+                    title = "导入文本或备份",
+                    subtitle = "粘贴 Markdown、纯文本，或恢复 JSON 备份。",
+                    buttonText = "导入",
+                    onClick = { showImportDialog = true },
+                )
                 Spacer(Modifier.height(14.dp))
-                HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
+                AppDivider()
                 Spacer(Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "清空回收站",
-                            style = MiuixTheme.textStyles.title4,
-                            color = scheme.onSurfaceContainer,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = if (trashCount == 0) "回收站当前为空。" else "彻底删除回收站中的 $trashCount 篇笔记。",
-                            style = MiuixTheme.textStyles.body2,
-                            color = scheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Button(
-                        onClick = { showClearTrashDialog = true },
-                        enabled = trashCount > 0,
-                        minWidth = 76.dp,
-                        minHeight = 38.dp,
-                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            color = scheme.error.copy(alpha = 0.12f),
-                            contentColor = scheme.error,
-                            disabledColor = scheme.disabledSecondaryVariant,
-                            disabledContentColor = scheme.disabledOnSecondaryVariant,
-                        ),
-                    ) {
-                        Text("清空", style = MiuixTheme.textStyles.button)
-                    }
-                }
+                ActionRow(
+                    title = "导出全部备份",
+                    subtitle = "生成包含全部笔记（含 Office 内容）与设置的 JSON 备份。",
+                    buttonText = "导出",
+                    onClick = { showBackupDialog = true },
+                )
+                Spacer(Modifier.height(14.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
+                ActionRow(
+                    title = "清空回收站",
+                    subtitle = if (trashCount == 0) "回收站当前为空。" else "彻底删除回收站中的 $trashCount 篇笔记。",
+                    buttonText = "清空",
+                    danger = true,
+                    enabled = trashCount > 0,
+                    onClick = { showClearTrashDialog = true },
+                )
             }
 
             Spacer(Modifier.height(14.dp))
-            SmallTitle(
-                text = "关于",
-                insideMargin = PaddingValues(start = 6.dp, bottom = 6.dp),
-            )
-            Card(
+            AppSectionTitle(text = "关于")
+            AppCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 22.dp,
-                insideMargin = PaddingValues(18.dp),
+                contentPadding = PaddingValues(18.dp),
             ) {
                 InfoRow(label = "版本", value = APP_VERSION)
                 Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
+                AppDivider()
                 Spacer(Modifier.height(12.dp))
-                InfoRow(label = "笔记格式", value = "Markdown / 纯文本 / 待办")
+                InfoRow(label = "支持格式", value = "MD / TXT / 待办 / DOCX / XLSX / PPTX")
                 Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
+                AppDivider()
                 Spacer(Modifier.height(12.dp))
-                InfoRow(label = "界面组件", value = "Miuix $MIUIX_VERSION")
+                InfoRow(
+                    label = "界面组件",
+                    value = if (settings.uiStyle == 1) "Material 3 (1.13.0)" else "Miuix $MIUIX_VERSION",
+                )
                 Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = scheme.outline.copy(alpha = 0.18f))
+                AppDivider()
                 Spacer(Modifier.height(12.dp))
                 InfoRow(label = "数据存储", value = "仅保存在本机")
                 Spacer(Modifier.height(14.dp))
-                TextButton(
+                AppTextButton(
                     text = "查看 Miuix 组件库",
                     onClick = {
                         try {
@@ -484,17 +425,17 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            Text(
-                text = "DefaultNotes · 用 Miuix 构建",
-                style = MiuixTheme.textStyles.footnote2,
-                color = scheme.onSurfaceVariantSummary,
+            AppText(
+                text = "DefaultNotes · Miuix 与 Material 3 双主题构建",
+                style = styles.footnote2,
+                color = palette.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(32.dp))
         }
 
-        OverlayDialog(
+        AppDialog(
             show = showClearTrashDialog,
             title = "清空回收站？",
             summary = "回收站中的 $trashCount 篇笔记将被彻底删除，且无法恢复。",
@@ -504,20 +445,20 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TextButton(
+                AppTextButton(
                     text = "取消",
                     onClick = { showClearTrashDialog = false },
                     modifier = Modifier.weight(1f),
                 )
-                Button(
+                AppButton(
                     onClick = {
                         onEmptyTrash()
                         showClearTrashDialog = false
                     },
+                    primary = true,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
                 ) {
-                    Text("清空")
+                    AppText("清空")
                 }
             }
         }
@@ -533,6 +474,9 @@ fun SettingsScreen(
                 onImportBackup = { text ->
                     val result = onImportBackup(text)
                     showMessage(result.message)
+                },
+                onImportOffice = {
+                    onImportOffice { message -> showMessage(message) }
                 },
                 onMessage = { showMessage(it) },
             )
@@ -551,27 +495,55 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun ActionRow(
+    title: String,
+    subtitle: String,
+    buttonText: String,
+    primary: Boolean = false,
+    danger: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val palette = appColors()
+    val styles = appTextStyles()
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            AppText(text = title, style = styles.title4, color = palette.onSurface)
+            Spacer(Modifier.height(4.dp))
+            AppText(text = subtitle, style = styles.body2, color = palette.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        AppButton(
+            onClick = onClick,
+            enabled = enabled,
+            primary = primary,
+            danger = danger,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
+        ) {
+            AppText(text = buttonText, style = styles.button)
+        }
+    }
+}
+
+@Composable
 private fun ThemeOption(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Button(
+    AppButton(
         onClick = onClick,
         modifier = modifier,
-        minHeight = 40.dp,
-        cornerRadius = 20.dp,
-        insideMargin = PaddingValues(horizontal = 8.dp, vertical = 9.dp),
-        colors = if (selected) {
-            ButtonDefaults.buttonColorsPrimary()
-        } else {
-            ButtonDefaults.buttonColors()
-        },
+        primary = selected,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
     ) {
-        Text(
+        AppText(
             text = label,
-            style = MiuixTheme.textStyles.footnote1,
+            style = appTextStyles().footnote1,
             maxLines = 1,
         )
     }
@@ -583,22 +555,22 @@ private fun StatCell(
     label: String,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MiuixTheme.colorScheme
+    val palette = appColors()
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
+        AppText(
             text = value.toString(),
-            style = MiuixTheme.textStyles.headline1,
-            color = scheme.primary,
+            style = appTextStyles().headline1,
+            color = palette.primary,
             maxLines = 1,
         )
         Spacer(Modifier.height(2.dp))
-        Text(
+        AppText(
             text = label,
-            style = MiuixTheme.textStyles.footnote2,
-            color = scheme.onSurfaceVariantSummary,
+            style = appTextStyles().footnote2,
+            color = palette.onSurfaceVariant,
             maxLines = 1,
         )
     }
@@ -606,21 +578,22 @@ private fun StatCell(
 
 @Composable
 private fun InfoRow(label: String, value: String) {
-    val scheme = MiuixTheme.colorScheme
+    val palette = appColors()
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        AppText(
             text = label,
-            style = MiuixTheme.textStyles.main,
-            color = scheme.onSurfaceContainer,
+            style = appTextStyles().main,
+            color = palette.onSurface,
             modifier = Modifier.weight(1f),
         )
-        Text(
+        Spacer(Modifier.width(8.dp))
+        AppText(
             text = value,
-            style = MiuixTheme.textStyles.body2,
-            color = scheme.onSurfaceVariantSummary,
+            style = appTextStyles().body2,
+            color = palette.onSurfaceVariant,
         )
     }
 }
