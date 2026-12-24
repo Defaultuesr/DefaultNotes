@@ -53,15 +53,7 @@ import com.defaultnotes.app.i18n.categoryLabel
 import com.defaultnotes.app.i18n.noteFormatLabel
 import com.defaultnotes.app.i18n.tr
 import com.defaultnotes.app.model.Note
-import com.defaultnotes.app.i18n.appStrings
-import com.defaultnotes.app.i18n.categoryLabel
-import com.defaultnotes.app.i18n.noteFormatLabel
-import com.defaultnotes.app.i18n.tr
 import com.defaultnotes.app.model.NoteCategories
-import com.defaultnotes.app.i18n.appStrings
-import com.defaultnotes.app.i18n.categoryLabel
-import com.defaultnotes.app.i18n.noteFormatLabel
-import com.defaultnotes.app.i18n.tr
 import com.defaultnotes.app.model.NoteFormat
 import com.defaultnotes.app.model.TextNoteFormats
 import com.defaultnotes.app.model.fontScaleFactor
@@ -72,6 +64,10 @@ import com.defaultnotes.app.model.NoteRevision
 import com.defaultnotes.app.model.appendRevision
 import com.defaultnotes.app.model.extractWikiLinks
 import com.defaultnotes.app.model.restoreRevision
+import com.defaultnotes.app.model.CustomTemplate
+import com.defaultnotes.app.model.findTextMatches
+import com.defaultnotes.app.model.replaceSingleMatch
+import com.defaultnotes.app.model.replaceAllTextMatches
 import kotlinx.coroutines.delay
 
 @Suppress("DEPRECATION")
@@ -90,6 +86,8 @@ fun EditorScreen(
     allNotes: List<Note> = emptyList(),
     onOpenNoteById: ((String) -> Unit)? = null,
     onOpenWikiLink: ((String) -> Unit)? = null,
+    onSaveCustomTemplate: (CustomTemplate) -> Unit = {},
+    onSplitCurrentNote: ((Note) -> Boolean)? = null,
 ) {
     val palette = appColors()
     val styles = appTextStyles()
@@ -119,6 +117,10 @@ fun EditorScreen(
     var revisions by remember { mutableStateOf(existing?.revisions ?: emptyList()) }
     var showHistoryDialog by remember { mutableStateOf(false) }
     var expandedRevAt by remember { mutableStateOf<Long?>(null) }
+    var showFindDialog by remember { mutableStateOf(false) }
+    var findQuery by remember { mutableStateOf("") }
+    var replaceInput by remember { mutableStateOf("") }
+    var findIndex by remember { mutableIntStateOf(0) }
 
     val content = contentValue.text
     val charCount = remember(content) { content.count { !it.isWhitespace() } }
@@ -237,6 +239,14 @@ fun EditorScreen(
                             contentDescription = if (preview) strings.backToEdit else strings.preview,
                             tint = if (preview) palette.primary else palette.onSurface,
                         )
+                    }
+                    AppIconButton(onClick = {
+                        findQuery = ""
+                        replaceInput = ""
+                        findIndex = 0
+                        showFindDialog = true
+                    }) {
+                        AppIcon(imageVector = AppIcons.Search, contentDescription = strings.findToolLabel)
                     }
                     if (existing == null) {
                         AppTextButton(text = strings.done, onClick = { finish() })
@@ -622,6 +632,41 @@ fun EditorScreen(
                 AppButton(
                     onClick = {
                         showMoreDialog = false
+                        onSaveCustomTemplate(
+                            CustomTemplate(
+                                id = newId(),
+                                title = title.trim().ifEmpty { strings.untitledNote },
+                                content = content,
+                                format = format,
+                                category = category,
+                                createdAt = currentTimeMillis(),
+                            ),
+                        )
+                        notice = strings.templateSavedMsg
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    AppIcon(AppIcons.Copy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    AppText(strings.saveAsTemplateBtn)
+                }
+                if (onSplitCurrentNote != null) {
+                    AppButton(
+                        onClick = {
+                            showMoreDialog = false
+                            val ok = onSplitCurrentNote(buildNote())
+                            if (!ok) notice = strings.splitNoDividerMsg
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        AppIcon(AppIcons.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        AppText(strings.splitByDividerBtn)
+                    }
+                }
+                AppButton(
+                    onClick = {
+                        showMoreDialog = false
                         expandedRevAt = null
                         showHistoryDialog = true
                     },
@@ -712,6 +757,108 @@ fun EditorScreen(
                         AppText(strings.add)
                     }
                 }
+            }
+        }
+
+        AppDialog(
+            show = showFindDialog,
+            title = strings.findReplaceTitle,
+            onDismissRequest = { showFindDialog = false },
+        ) {
+            val text = contentValue.text
+            val matches = remember(text, findQuery) { findTextMatches(text, findQuery, ignoreCase = true) }
+            fun selectMatch(rawIndex: Int) {
+                if (matches.isEmpty()) return
+                val size = matches.size
+                val i = ((rawIndex % size) + size) % size
+                findIndex = i
+                val m = matches[i]
+                preview = false
+                contentValue = TextFieldValue(text, TextRange(m.start, m.end))
+            }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                AppTextField(
+                    value = findQuery,
+                    onValueChange = {
+                        findQuery = it
+                        findIndex = 0
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = strings.findLabel,
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                AppTextField(
+                    value = replaceInput,
+                    onValueChange = { replaceInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = strings.replaceLabel,
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                AppText(
+                    text = when {
+                        findQuery.isEmpty() -> " "
+                        matches.isEmpty() -> strings.findNoMatch
+                        else -> tr(strings.findMatchCounter, findIndex.coerceAtMost(matches.size - 1) + 1, matches.size)
+                    },
+                    style = styles.footnote1,
+                    color = if (findQuery.isNotEmpty() && matches.isEmpty()) palette.error else palette.primary,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppTextButton(
+                        text = strings.findPrevBtn,
+                        onClick = { selectMatch(findIndex - 1) },
+                        enabled = matches.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                    )
+                    AppTextButton(
+                        text = strings.findNextBtn,
+                        onClick = { selectMatch(findIndex + 1) },
+                        enabled = matches.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppTextButton(
+                        text = strings.replaceBtn,
+                        onClick = {
+                            if (matches.isNotEmpty()) {
+                                val safeIndex = findIndex.coerceIn(0, matches.size - 1)
+                                val (newText, cursor) = replaceSingleMatch(text, findQuery, replaceInput, safeIndex, true)
+                                contentValue = TextFieldValue(newText, TextRange(cursor))
+                                preview = false
+                                notice = tr(strings.replacedCountMsg, 1)
+                            }
+                        },
+                        enabled = matches.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                    )
+                    AppButton(
+                        onClick = {
+                            if (matches.isNotEmpty()) {
+                                val (newText, count) = replaceAllTextMatches(text, findQuery, replaceInput, true)
+                                contentValue = TextFieldValue(newText, TextRange(newText.length))
+                                findIndex = 0
+                                preview = false
+                                notice = if (count > 0) tr(strings.replacedCountMsg, count) else strings.findNoMatch
+                            }
+                        },
+                        primary = true,
+                        enabled = matches.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        AppText(strings.replaceAllBtn)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                AppTextButton(
+                    text = strings.back,
+                    onClick = { showFindDialog = false },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 

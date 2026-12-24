@@ -39,17 +39,27 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build release APK
-        run: ./gradlew :androidApp:assembleRelease --no-daemon
+        run: |
+          set +e
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt $attempt"
+            ./gradlew :androidApp:assembleRelease --no-daemon
+            status=$?
+            if [ $status -eq 0 ]; then exit 0; fi
+            echo "Build failed (exit $status), retrying in 20s..."
+            sleep 20
+          done
+          exit $status
 
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp androidApp/build/outputs/apk/release/androidApp-release.apk dist/DefaultNotes-v1.4.0.apk
-          ls -lh dist/DefaultNotes-v1.4.0.apk
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk dist/DefaultNotes-v1.5.0.apk
+          ls -lh dist/DefaultNotes-v1.5.0.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: DefaultNotes-Android-APK
-          path: dist/DefaultNotes-v1.4.0.apk
+          path: dist/DefaultNotes-v1.5.0.apk
           if-no-files-found: error

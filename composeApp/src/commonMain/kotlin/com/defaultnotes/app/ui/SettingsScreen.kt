@@ -1,6 +1,9 @@
 package com.defaultnotes.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +36,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.defaultnotes.app.data.PlatformActions
+import com.defaultnotes.app.data.currentTimeMillis
 import com.defaultnotes.app.i18n.AppLanguage
 import com.defaultnotes.app.i18n.appStrings
 import com.defaultnotes.app.i18n.languageNativeLabel
@@ -46,9 +51,12 @@ import com.defaultnotes.app.model.ImportResult
 import com.defaultnotes.app.model.Note
 import com.defaultnotes.app.model.NoteFormat
 import com.defaultnotes.app.model.TextNoteFormats
+import com.defaultnotes.app.model.collectTagCounts
+import com.defaultnotes.app.model.deleteTagFromNotes
+import com.defaultnotes.app.model.renameTagInNotes
 import kotlinx.coroutines.launch
 
-const val APP_VERSION = "1.4.0"
+const val APP_VERSION = "1.5.0"
 const val MIUIX_VERSION = "0.9.5-rc06"
 
 @Composable
@@ -61,6 +69,7 @@ fun SettingsScreen(
     onImportText: (String, NoteFormat) -> ImportResult,
     onImportBackup: (String) -> ImportResult,
     onImportOffice: (onMessage: (String) -> Unit) -> Unit,
+    onNotesChange: (List<Note>) -> Unit = {},
     onBack: () -> Unit,
 ) {
     val palette = appColors()
@@ -72,6 +81,9 @@ fun SettingsScreen(
     val resolvedLang = resolveAppLanguage(settings)
     var showLanguageDialog by remember { mutableStateOf(false) }
     var pinDialogMode by remember { mutableStateOf<String?>(null) }
+    var showTagDialog by remember { mutableStateOf(false) }
+    var renameTagTarget by remember { mutableStateOf<String?>(null) }
+    var tagInput by remember { mutableStateOf("") }
     val trashCount = remember(notes) { notes.count { it.isDeleted } }
     val activeCount = notes.size - trashCount
     val favoriteCount = remember(notes) { notes.count { !it.isDeleted && it.isFavorite } }
@@ -269,6 +281,55 @@ fun SettingsScreen(
                 Spacer(Modifier.height(16.dp))
                 AppDivider()
                 Spacer(Modifier.height(14.dp))
+                AppText(text = strings.accentColorTitle, style = styles.title4, color = palette.onSurface)
+                Spacer(Modifier.height(4.dp))
+                AppText(text = strings.accentColorSummary, style = styles.body2, color = palette.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    strings.accentNames.forEachIndexed { index, label ->
+                        val swatch = accentColorAt(index)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(swatch)
+                                    .border(
+                                        width = if (settings.accentColor == index) 3.dp else 0.dp,
+                                        color = if (settings.accentColor == index) palette.onSurface else androidx.compose.ui.graphics.Color.Transparent,
+                                        shape = CircleShape,
+                                    )
+                                    .clickable { onSettingsChange(settings.copy(accentColor = index)) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (settings.accentColor == index) {
+                                    AppIcon(
+                                        imageVector = AppIcons.Check,
+                                        contentDescription = null,
+                                        tint = androidx.compose.ui.graphics.Color.White,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            AppText(
+                                text = label,
+                                style = styles.footnote2,
+                                color = if (settings.accentColor == index) palette.primary else palette.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
 
                 AppText(
                     text = strings.fontSizeTitle,
@@ -356,6 +417,16 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            AppSectionTitle(text = strings.tagManageTitle)
+            AppCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp, contentPadding = PaddingValues(18.dp)) {
+                AppText(text = strings.tagManageSummary, style = styles.body2, color = palette.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                AppButton(onClick = { showTagDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                    AppText(strings.tagManageTitle)
                 }
             }
 
@@ -603,6 +674,103 @@ fun SettingsScreen(
             )
         }
     }
+    AppDialog(
+        show = showTagDialog,
+        title = strings.tagManageTitle,
+        summary = strings.tagManageSummary,
+        onDismissRequest = { showTagDialog = false },
+    ) {
+        val tagCounts = remember(notes) { collectTagCounts(notes) }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (tagCounts.isEmpty()) {
+                AppText(text = strings.noTagsYet, style = styles.body2, color = palette.onSurfaceVariant)
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    tagCounts.forEach { (tag, count) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppText(
+                                text = "#" + tag + " · " + tr(strings.tagCountLabel, count),
+                                style = styles.body2,
+                                color = palette.onSurface,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                            )
+                            AppTextButton(
+                                text = strings.renameTagTitle,
+                                onClick = {
+                                    renameTagTarget = tag
+                                    tagInput = tag
+                                },
+                            )
+                            AppTextButton(
+                                text = strings.delete,
+                                onClick = {
+                                    onNotesChange(deleteTagFromNotes(notes, tag, currentTimeMillis()))
+                                    showMessage(strings.tagDeletedMsg)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            AppTextButton(
+                text = strings.back,
+                onClick = { showTagDialog = false },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    AppDialog(
+        show = renameTagTarget != null,
+        title = strings.renameTagTitle,
+        summary = renameTagTarget?.let { "#$it" },
+        onDismissRequest = { renameTagTarget = null },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AppTextField(
+                value = tagInput,
+                onValueChange = { tagInput = it.take(16) },
+                modifier = Modifier.fillMaxWidth(),
+                label = strings.tagNewNameLabel,
+                singleLine = true,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppTextButton(
+                    text = strings.cancel,
+                    onClick = { renameTagTarget = null },
+                    modifier = Modifier.weight(1f),
+                )
+                AppButton(
+                    onClick = {
+                        val old = renameTagTarget
+                        if (old != null) {
+                            onNotesChange(renameTagInNotes(notes, old, tagInput, currentTimeMillis()))
+                            showMessage(strings.tagRenamedMsg)
+                        }
+                        renameTagTarget = null
+                    },
+                    primary = true,
+                    enabled = tagInput.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    AppText(strings.confirm)
+                }
+            }
+        }
+    }
+
     PinManageDialog(
         show = pinDialogMode != null,
         mode = pinDialogMode ?: "set",

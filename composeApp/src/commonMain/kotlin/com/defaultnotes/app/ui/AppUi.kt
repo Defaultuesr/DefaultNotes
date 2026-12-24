@@ -24,6 +24,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
@@ -93,24 +95,52 @@ private val M3DarkColors = darkColorScheme(
 
 fun appM3ColorScheme(isDark: Boolean): ColorScheme = if (isDark) M3DarkColors else M3LightColors
 
+// Accent presets shared by the Miuix and Material 3 themes. Index 0 = default warm orange.
+val AccentColors: List<Color> = listOf(
+    Color(0xFFB56700), // Sunset Orange (default)
+    Color(0xFF1F6FEB), // Ocean Blue
+    Color(0xFF2E7D32), // Forest Green
+    Color(0xFF7B4FCF), // Lavender
+    Color(0xFFC2185B), // Rose Red
+    Color(0xFFB8860B), // Amber Gold
+)
+
+fun accentColorAt(index: Int): Color = AccentColors.getOrElse(index) { AccentColors[0] }
+
 @Composable
 fun AppTheme(
     themeMode: Int,
     useMaterial3: Boolean,
+    accentColor: Int = 0,
     content: @Composable () -> Unit,
 ) {
-    val controller = remember(themeMode) {
+    val custom = accentColor in 1 until AccentColors.size
+    val accent = accentColorAt(accentColor)
+    val controller = remember(themeMode, accentColor) {
         ThemeController(
             colorSchemeMode = when (themeMode) {
                 1 -> ColorSchemeMode.Light
                 2 -> ColorSchemeMode.Dark
                 else -> ColorSchemeMode.System
             },
+            keyColor = if (custom) accent else null,
         )
     }
     MiuixTheme(controller = controller) {
         val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
-        MaterialTheme(colorScheme = appM3ColorScheme(isDark)) {
+        val base = appM3ColorScheme(isDark)
+        val scheme = if (custom) {
+            val p = if (isDark) lerp(accent, Color.White, 0.35f) else accent
+            base.copy(
+                primary = p,
+                onPrimary = if (isDark) Color(0xFF1A1200) else Color.White,
+                primaryContainer = p.copy(alpha = 0.18f).compositeOver(base.surface),
+                onPrimaryContainer = p,
+            )
+        } else {
+            base
+        }
+        MaterialTheme(colorScheme = scheme) {
             CompositionLocalProvider(LocalUseMaterial3 provides useMaterial3) {
                 content()
             }

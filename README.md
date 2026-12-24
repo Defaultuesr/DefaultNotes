@@ -19,6 +19,15 @@
 
 > 预览图由共享的 Compose Multiplatform 界面离屏渲染生成，与 Android / iOS 运行的是同一套 UI 代码。
 
+## 1.5 新功能
+
+- **任务中心（跨笔记待办汇总）**：首页顶栏一键进入，自动汇总所有笔记中的 `- [ ]` / `- [x]` 任务，显示总进度条，支持按「全部 / 未完成 / 已完成」筛选；直接勾选即可回写原笔记对应行，点击任务可跳转到来源笔记
+- **笔记内查找与替换**：编辑器顶栏查找按钮，支持实时匹配计数（第 X / 共 N 处）、上一个 / 下一个定位选中、单处替换与全部替换（忽略大小写）
+- **合并与拆分笔记**：首页多选 ≥2 篇笔记可「合并为新笔记」（按创建时间拼接并保留全部标签）；编辑器「更多 → 按分割线拆分」可按 `---` / `***` / `___` 拆分为多篇独立笔记
+- **双主题自定义强调色**：设置页提供 6 种主题强调色（暖阳橙、海洋蓝、森林绿、薰衣草紫、玫瑰红、琥珀金），Miuix 与 Material 3 两套主题同时生效并适配深色模式
+- **自定义模板**：编辑器「更多 → 保存为模板」将当前笔记存为模板（最多保留 20 个），首页模板库「我的模板」区域可一键套用或删除
+- **标签管理**：设置页集中管理全部标签及笔记数量，支持重命名（自动去除 `#`、限制 16 字并同步所有笔记）和删除标签
+
 ## 1.4 新功能
 
 - **Markdown 表格与双向链接**：支持 GFM 表格（左/中/右对齐、横向滚动原生表格渲染、HTML 表格导出）与 `[[笔记标题]]` 双向链接，预览点击即可跳转或自动新建笔记
@@ -67,10 +76,10 @@
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | [`DefaultNotes-v1.4.0.apk`](dist/DefaultNotes-v1.4.0.apk) | Release 构建，versionCode 5 / 1.4.0，使用 debug 签名可直接安装（minSdk 24） |
-| iOS | `DefaultNotes-v1.4.0-unsigned.ipa`（见 Release 附件与 CI Artifacts） | 未签名 IPA，由 GitHub Actions 的 macOS 构建环境生成 |
+| Android | [`DefaultNotes-v1.5.0.apk`](dist/DefaultNotes-v1.5.0.apk) | Release 构建，versionCode 6 / 1.5.0，使用 debug 签名可直接安装（minSdk 24） |
+| iOS | `DefaultNotes-v1.5.0-unsigned.ipa`（见 Release 附件与 CI Artifacts） | 未签名 IPA，由 GitHub Actions 的 macOS 构建环境生成 |
 
-历史版本：[v1.3.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.3.0-kmp)、[v1.2.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.2.0-kmp)、[v1.1.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.1.0-kmp)、[v1.0.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.0.0-kmp)。
+历史版本：[v1.4.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.4.0-kmp)、[v1.3.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.3.0-kmp)、[v1.2.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.2.0-kmp)、[v1.1.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.1.0-kmp)、[v1.0.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.0.0-kmp)。
 
 > **iOS 安装说明**：该 IPA 未使用 Apple 开发者证书签名，不能直接安装到真机。需要使用自己的证书和描述文件重签名（例如 Xcode 打开工程配置 Team 后运行，或使用 Sideloadly / AltStore 等工具自签）。未签名 IPA 仅用于验证构建产物与后续分发。
 

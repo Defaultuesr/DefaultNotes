@@ -66,6 +66,8 @@ import com.defaultnotes.app.model.batchSetFavorite
 import com.defaultnotes.app.model.mergeNotesForShare
 import com.defaultnotes.app.model.shouldFavoriteSelection
 import com.defaultnotes.app.model.NoteCategories
+import com.defaultnotes.app.model.CustomTemplate
+import com.defaultnotes.app.model.taskProgress
 import kotlinx.coroutines.launch
 
 @Composable
@@ -86,6 +88,11 @@ fun HomeScreen(
     onSortModeChange: (Int) -> Unit,
     onBatchNotesChange: (List<Note>) -> Unit = {},
     onBatchShare: (String) -> Unit = {},
+    onOpenTasks: () -> Unit = {},
+    onMergeSelected: (List<Note>) -> Unit = {},
+    customTemplates: List<CustomTemplate> = emptyList(),
+    onCreateCustomTemplate: (CustomTemplate) -> Unit = {},
+    onDeleteCustomTemplate: (String) -> Unit = {},
 ) {
     val palette = appColors()
     val styles = appTextStyles()
@@ -196,6 +203,7 @@ fun HomeScreen(
     }
 
     val visibleIds = (pinnedNotes + regularNotes).map { it.id }.toSet()
+    val taskStats = remember(notes) { taskProgress(notes) }
     fun toggleSelect(id: String) {
         selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
     }
@@ -240,7 +248,7 @@ fun HomeScreen(
                     }
                     if (filteredNotes.isNotEmpty()) {
                         AppIconButton(onClick = { selectionMode = true; selectedIds = emptySet() }) {
-                            AppIcon(imageVector = AppIcons.Tasks, contentDescription = strings.selectModeLabel)
+                            AppIcon(imageVector = AppIcons.Check, contentDescription = strings.selectModeLabel)
                         }
                     }
                     AppIconButton(onClick = onOpenSettings) {
@@ -281,6 +289,16 @@ fun HomeScreen(
                                     if (selectedNotes.isNotEmpty()) onBatchShare(mergeNotesForShare(selectedNotes, strings.untitledNote))
                                 },
                             )
+                            if (selectedIds.size >= 2) {
+                                AppTextButton(
+                                    text = strings.mergeSelectedBtn,
+                                    onClick = {
+                                        val selected = notes.filter { it.id in selectedIds }
+                                        onMergeSelected(selected)
+                                        selectedIds = emptySet()
+                                    },
+                                )
+                            }
                             AppTextButton(
                                 text = strings.moveToTrash,
                                 onClick = {
@@ -382,6 +400,62 @@ fun HomeScreen(
                             )
                         },
                     )
+                }
+            }
+
+            if (selectedTab != 2 && !selectionMode) {
+                item(key = "task-center-entry") {
+                    AppCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onOpenTasks,
+                        cornerRadius = 20.dp,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        colors = appCardColors(color = palette.surfaceVariant.copy(alpha = 0.55f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.primary.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AppIcon(
+                                    imageVector = AppIcons.Tasks,
+                                    contentDescription = null,
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                AppText(
+                                    text = strings.tasksCenterTitle,
+                                    style = styles.title4,
+                                    color = palette.onSurface,
+                                    maxLines = 1,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                AppText(
+                                    text = tr(strings.tasksProgressSummary, taskStats.first, taskStats.second, taskStats.third),
+                                    style = styles.footnote2,
+                                    color = palette.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            AppIcon(
+                                imageVector = AppIcons.Back,
+                                contentDescription = null,
+                                tint = palette.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -593,6 +667,51 @@ fun HomeScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (customTemplates.isNotEmpty()) {
+                    AppText(
+                        text = strings.customTemplatesTitle,
+                        style = styles.title4,
+                        color = palette.onSurface,
+                    )
+                    customTemplates.asReversed().forEach { tpl ->
+                        AppCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                showTemplateDialog = false
+                                onCreateCustomTemplate(tpl)
+                            },
+                            cornerRadius = 16.dp,
+                            contentPadding = PaddingValues(12.dp),
+                            colors = appCardColors(color = palette.surfaceVariant),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    AppText(
+                                        text = tpl.title.ifBlank { strings.untitledNote },
+                                        style = styles.title4,
+                                        color = palette.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    AppText(
+                                        text = tpl.content.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().take(40),
+                                        style = styles.footnote2,
+                                        color = palette.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                AppTextButton(
+                                    text = strings.delete,
+                                    onClick = { onDeleteCustomTemplate(tpl.id) },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
                 templates.forEach { template ->
                     AppCard(
                         modifier = Modifier.fillMaxWidth(),

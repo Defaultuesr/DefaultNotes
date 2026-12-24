@@ -364,6 +364,45 @@ data class AppStringsB(
     val sheetSummaryLabel: String,
     val newFormulaHint: String,
     val linkInsertSummary: String,
+    val tasksCenterTitle: String,
+    val tasksCenterSummary: String,
+    val tasksProgressSummary: String,
+    val tasksFilterOpen: String,
+    val tasksFilterDone: String,
+    val tasksEmpty: String,
+    val taskToggledMsg: String,
+    val taskOpenNoteBtn: String,
+    val findToolLabel: String,
+    val findReplaceTitle: String,
+    val findLabel: String,
+    val replaceLabel: String,
+    val findPrevBtn: String,
+    val findNextBtn: String,
+    val replaceBtn: String,
+    val replaceAllBtn: String,
+    val findNoMatch: String,
+    val findMatchCounter: String,
+    val replacedCountMsg: String,
+    val replaceDoneMsg: String,
+    val mergeSelectedBtn: String,
+    val splitByDividerBtn: String,
+    val mergeDoneMsg: String,
+    val splitDoneMsg: String,
+    val splitNoDividerMsg: String,
+    val accentColorTitle: String,
+    val accentColorSummary: String,
+    val accentNames: List<String>,
+    val saveAsTemplateBtn: String,
+    val templateSavedMsg: String,
+    val customTemplatesTitle: String,
+    val tagManageTitle: String,
+    val tagManageSummary: String,
+    val tagCountLabel: String,
+    val renameTagTitle: String,
+    val tagNewNameLabel: String,
+    val tagRenamedMsg: String,
+    val tagDeletedMsg: String,
+    val noTagsYet: String,
 )
 
 data class AppStrings(
@@ -698,5 +737,44 @@ data class AppStrings(
     val sheetSummaryLabel: String get() = b.sheetSummaryLabel
     val newFormulaHint: String get() = b.newFormulaHint
     val linkInsertSummary: String get() = b.linkInsertSummary
+    val tasksCenterTitle: String get() = b.tasksCenterTitle
+    val tasksCenterSummary: String get() = b.tasksCenterSummary
+    val tasksProgressSummary: String get() = b.tasksProgressSummary
+    val tasksFilterOpen: String get() = b.tasksFilterOpen
+    val tasksFilterDone: String get() = b.tasksFilterDone
+    val tasksEmpty: String get() = b.tasksEmpty
+    val taskToggledMsg: String get() = b.taskToggledMsg
+    val taskOpenNoteBtn: String get() = b.taskOpenNoteBtn
+    val findToolLabel: String get() = b.findToolLabel
+    val findReplaceTitle: String get() = b.findReplaceTitle
+    val findLabel: String get() = b.findLabel
+    val replaceLabel: String get() = b.replaceLabel
+    val findPrevBtn: String get() = b.findPrevBtn
+    val findNextBtn: String get() = b.findNextBtn
+    val replaceBtn: String get() = b.replaceBtn
+    val replaceAllBtn: String get() = b.replaceAllBtn
+    val findNoMatch: String get() = b.findNoMatch
+    val findMatchCounter: String get() = b.findMatchCounter
+    val replacedCountMsg: String get() = b.replacedCountMsg
+    val replaceDoneMsg: String get() = b.replaceDoneMsg
+    val mergeSelectedBtn: String get() = b.mergeSelectedBtn
+    val splitByDividerBtn: String get() = b.splitByDividerBtn
+    val mergeDoneMsg: String get() = b.mergeDoneMsg
+    val splitDoneMsg: String get() = b.splitDoneMsg
+    val splitNoDividerMsg: String get() = b.splitNoDividerMsg
+    val accentColorTitle: String get() = b.accentColorTitle
+    val accentColorSummary: String get() = b.accentColorSummary
+    val accentNames: List<String> get() = b.accentNames
+    val saveAsTemplateBtn: String get() = b.saveAsTemplateBtn
+    val templateSavedMsg: String get() = b.templateSavedMsg
+    val customTemplatesTitle: String get() = b.customTemplatesTitle
+    val tagManageTitle: String get() = b.tagManageTitle
+    val tagManageSummary: String get() = b.tagManageSummary
+    val tagCountLabel: String get() = b.tagCountLabel
+    val renameTagTitle: String get() = b.renameTagTitle
+    val tagNewNameLabel: String get() = b.tagNewNameLabel
+    val tagRenamedMsg: String get() = b.tagRenamedMsg
+    val tagDeletedMsg: String get() = b.tagDeletedMsg
+    val noTagsYet: String get() = b.noTagsYet
 }
 

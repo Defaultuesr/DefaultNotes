@@ -35,9 +35,13 @@ import com.defaultnotes.app.model.officeToPlainText
 import com.defaultnotes.app.model.parseBackup
 import com.defaultnotes.app.model.findNoteByWikiTitle
 import com.defaultnotes.app.model.purgeExpiredTrash
+import com.defaultnotes.app.model.mergeNotesIntoSingle
+import com.defaultnotes.app.model.splitNoteByDivider
+import com.defaultnotes.app.model.toggleTaskInNote
 import com.defaultnotes.app.ui.AppTheme
 import com.defaultnotes.app.ui.EditorScreen
 import com.defaultnotes.app.ui.HomeScreen
+import com.defaultnotes.app.ui.TasksScreen
 import com.defaultnotes.app.ui.PinUnlockScreen
 import com.defaultnotes.app.ui.OfficeEditorScreen
 import com.defaultnotes.app.ui.SettingsScreen
@@ -84,6 +88,7 @@ fun App(
     AppTheme(
         themeMode = settings.themeMode,
         useMaterial3 = settings.uiStyle == 1,
+        accentColor = settings.accentColor,
     ) {
         val localizedStrings = stringsFor(settings)
         CompositionLocalProvider(LocalAppStrings provides localizedStrings) {
@@ -322,6 +327,24 @@ private fun DefaultNotesRoot(
                 onImportText = { text, format -> importText(text, format) },
                 onImportBackup = { text -> importBackup(text) },
                 onImportOffice = { callback -> launchOfficeImport(callback) },
+                onNotesChange = { onDataChange(data.copy(notes = it)) },
+                onBack = { route = "home" },
+            )
+        }
+
+        route == "tasks" -> {
+            TasksScreen(
+                notes = data.notes,
+                onToggleTask = { noteId, lineIndex ->
+                    val target = data.notes.firstOrNull { it.id == noteId }
+                    if (target != null) {
+                        val updated = toggleTaskInNote(target, lineIndex, currentTimeMillis())
+                        if (updated != target) {
+                            onDataChange(data.copy(notes = data.notes.map { if (it.id == noteId) updated else it }))
+                        }
+                    }
+                },
+                onOpenNote = { id -> route = "editor:$id" },
                 onBack = { route = "home" },
             )
         }
@@ -369,6 +392,21 @@ private fun DefaultNotesRoot(
                         allNotes = data.notes,
                         onOpenNoteById = { id -> route = "editor:$id" },
                         onOpenWikiLink = { link -> openOrCreateWikiLink(link) },
+                        onSaveCustomTemplate = { tpl ->
+                            onDataChange(data.copy(customTemplates = (data.customTemplates + tpl).takeLast(20)))
+                        },
+                        onSplitCurrentNote = { note ->
+                            val now = currentTimeMillis()
+                            val ids = List(16) { newId() }
+                            val parts = splitNoteByDivider(note, now, ids, strings.untitledNote)
+                            if (parts.isEmpty()) {
+                                false
+                            } else {
+                                onDataChange(data.copy(notes = data.notes + parts))
+                                route = "editor:${parts.first().id}"
+                                true
+                            }
+                        },
                     )
                 }
                 }
@@ -393,6 +431,33 @@ private fun DefaultNotesRoot(
                 onSortModeChange = { onDataChange(data.copy(settings = data.settings.copy(sortMode = it))) },
                 onBatchNotesChange = { updated -> onDataChange(data.copy(notes = updated)) },
                 onBatchShare = { text -> actions.shareText("DefaultNotes", text) },
+                onOpenTasks = { route = "tasks" },
+                onMergeSelected = { selected ->
+                    val merged = mergeNotesIntoSingle(selected, currentTimeMillis(), newId(), strings.untitledNote)
+                    if (merged != null) {
+                        onDataChange(data.copy(notes = data.notes + merged))
+                        route = "editor:${merged.id}"
+                    }
+                },
+                customTemplates = data.customTemplates,
+                onCreateCustomTemplate = { tpl ->
+                    val now = currentTimeMillis()
+                    val note = Note(
+                        id = newId(),
+                        title = tpl.title,
+                        content = tpl.content,
+                        createdAt = now,
+                        updatedAt = now,
+                        colorIndex = 1,
+                        category = tpl.category,
+                        format = tpl.format,
+                    )
+                    upsertNote(note)
+                    route = "editor:${note.id}"
+                },
+                onDeleteCustomTemplate = { id ->
+                    onDataChange(data.copy(customTemplates = data.customTemplates.filterNot { it.id == id }))
+                },
             )
         }
     }

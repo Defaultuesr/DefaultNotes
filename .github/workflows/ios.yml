@@ -41,22 +41,31 @@ jobs:
       - name: Build unsigned iOS app
         working-directory: iosApp
         run: |
-          set -o pipefail
-          xcodebuild \
-            -project iosApp.xcodeproj \
-            -scheme iosApp \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGN_ENTITLEMENTS="" \
-            DEVELOPMENT_TEAM="" \
-            ENABLE_USER_SCRIPT_SANDBOXING=NO \
-            2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+          set +e
+          for attempt in 1 2; do
+            echo "Xcode build attempt $attempt"
+            set -o pipefail
+            xcodebuild \
+              -project iosApp.xcodeproj \
+              -scheme iosApp \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+              build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              CODE_SIGN_ENTITLEMENTS="" \
+              DEVELOPMENT_TEAM="" \
+              ENABLE_USER_SCRIPT_SANDBOXING=NO \
+              2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+            status=${PIPESTATUS[0]}
+            if [ $status -eq 0 ]; then exit 0; fi
+            echo "Xcode build failed (exit $status), retrying..."
+            sleep 20
+          done
+          exit $status
 
       - name: Package unsigned IPA
         run: |
@@ -66,8 +75,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ipa/Payload" dist
           cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
           cd "$RUNNER_TEMP/ipa"
-          zip -qry "$GITHUB_WORKSPACE/dist/DefaultNotes-v1.4.0-unsigned.ipa" Payload
-          ls -lh "$GITHUB_WORKSPACE/dist/DefaultNotes-v1.4.0-unsigned.ipa"
+          zip -qry "$GITHUB_WORKSPACE/dist/DefaultNotes-v1.5.0-unsigned.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/dist/DefaultNotes-v1.5.0-unsigned.ipa"
 
       - name: Upload Xcode build log
         if: always()
@@ -81,7 +90,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DefaultNotes-iOS-Unsigned-IPA
-          path: dist/DefaultNotes-v1.4.0-unsigned.ipa
+          path: dist/DefaultNotes-v1.5.0-unsigned.ipa
           if-no-files-found: error
 
       - name: Publish IPA to dist
@@ -89,7 +98,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/DefaultNotes-v1.4.0-unsigned.ipa
+          git add dist/DefaultNotes-v1.5.0-unsigned.ipa
           if ! git diff --cached --quiet; then
             git commit -m "chore: publish unsigned iOS IPA [skip ci]"
             git pull --rebase origin "${GITHUB_REF_NAME}" || true

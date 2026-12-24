@@ -94,12 +94,14 @@ data class AppSettings(
     val pinHash: String = "",
     val pinSalt: String = "",
     val autoCleanTrash: Boolean = false,
+    val accentColor: Int = 0, // 0 = default, 1..5 = preset accents
 )
 
 @Serializable
 data class AppData(
     val notes: List<Note> = emptyList(),
     val settings: AppSettings = AppSettings(),
+    val customTemplates: List<CustomTemplate> = emptyList(),
 )
 
 data class ImportResult(
