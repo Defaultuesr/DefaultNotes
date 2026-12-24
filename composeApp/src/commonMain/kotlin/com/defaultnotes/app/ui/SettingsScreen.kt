@@ -32,6 +32,14 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.defaultnotes.app.data.PlatformActions
+import com.defaultnotes.app.i18n.AppLanguage
+import com.defaultnotes.app.i18n.appStrings
+import com.defaultnotes.app.i18n.languageNativeLabel
+import com.defaultnotes.app.i18n.noteFormatLabel
+import com.defaultnotes.app.i18n.resolveAppLanguage
+import com.defaultnotes.app.i18n.resolveLanguageCode
+import com.defaultnotes.app.i18n.systemLanguageCode
+import com.defaultnotes.app.i18n.tr
 import com.defaultnotes.app.model.AppSettings
 import com.defaultnotes.app.model.FontScaleLabels
 import com.defaultnotes.app.model.ImportResult
@@ -40,7 +48,7 @@ import com.defaultnotes.app.model.NoteFormat
 import com.defaultnotes.app.model.TextNoteFormats
 import kotlinx.coroutines.launch
 
-const val APP_VERSION = "1.2.0"
+const val APP_VERSION = "1.3.0"
 const val MIUIX_VERSION = "0.9.5-rc06"
 
 @Composable
@@ -60,6 +68,9 @@ fun SettingsScreen(
     val uriHandler = LocalUriHandler.current
     val snackbarHostState = rememberAppSnackbarHostState()
     val scope = rememberCoroutineScope()
+    val strings = appStrings()
+    val resolvedLang = resolveAppLanguage(settings)
+    var showLanguageDialog by remember { mutableStateOf(false) }
     val trashCount = remember(notes) { notes.count { it.isDeleted } }
     val activeCount = notes.size - trashCount
     val favoriteCount = remember(notes) { notes.count { !it.isDeleted && it.isFavorite } }
@@ -85,10 +96,10 @@ fun SettingsScreen(
     AppScaffold(
         topBar = {
             AppSmallTopBar(
-                title = "设置",
+                title = strings.settingsTitle,
                 navigationIcon = {
                     AppIconButton(onClick = onBack) {
-                        AppIcon(AppIcons.Back, contentDescription = "返回")
+                        AppIcon(AppIcons.Back, contentDescription = strings.back)
                     }
                 },
             )
@@ -134,7 +145,7 @@ fun SettingsScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         AppText(
-                            text = "笔记 · Word · Excel · PowerPoint 本地编辑",
+                            text = strings.appTagline,
                             style = styles.body2,
                             color = palette.onPrimary.copy(alpha = 0.88f),
                         )
@@ -148,23 +159,23 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(14.dp))
-            AppSectionTitle(text = "外观")
+            AppSectionTitle(text = strings.appearanceSection)
             AppCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 22.dp,
                 contentPadding = PaddingValues(18.dp),
             ) {
                 AppText(
-                    text = "界面风格",
+                    text = strings.uiStyleTitle,
                     style = styles.title4,
                     color = palette.onSurface,
                 )
                 Spacer(Modifier.height(4.dp))
                 AppText(
                     text = if (settings.uiStyle == 1) {
-                        "当前为 Material 3（Material You）风格，选择后立即切换全应用组件。"
+                        strings.uiStyleM3Summary
                     } else {
-                        "当前为 Miuix 风格（澎湃 OS 质感圆角卡片与滑块），选择后立即生效。"
+                        strings.uiStyleMiuixSummary
                     },
                     style = styles.body2,
                     color = palette.onSurfaceVariant,
@@ -175,7 +186,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ThemeOption(
-                        label = "Miuix 风格",
+                        label = strings.miuixStyleLabel,
                         selected = settings.uiStyle == 0,
                         onClick = { onSettingsChange(settings.copy(uiStyle = 0)) },
                         modifier = Modifier.weight(1f),
@@ -192,14 +203,40 @@ fun SettingsScreen(
                 AppDivider()
                 Spacer(Modifier.height(14.dp))
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        AppText(text = strings.languageTitle, style = styles.title4, color = palette.onSurface)
+                        Spacer(Modifier.height(4.dp))
+                        AppText(text = strings.languageSummary, style = styles.body2, color = palette.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    AppButton(
+                        onClick = { showLanguageDialog = true },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
+                    ) {
+                        AppText(
+                            text = languageNativeLabel(settings.language, resolvedLang),
+                            style = styles.footnote1,
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
+
                 AppText(
-                    text = "主题模式",
+                    text = strings.themeModeTitle,
                     style = styles.title4,
                     color = palette.onSurface,
                 )
                 Spacer(Modifier.height(4.dp))
                 AppText(
-                    text = "跟随系统，或固定使用浅色 / 深色外观。",
+                    text = strings.themeModeSummary,
                     style = styles.body2,
                     color = palette.onSurfaceVariant,
                 )
@@ -209,19 +246,19 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ThemeOption(
-                        label = "跟随系统",
+                        label = strings.themeSystem,
                         selected = settings.themeMode == 0,
                         onClick = { onSettingsChange(settings.copy(themeMode = 0)) },
                         modifier = Modifier.weight(1f),
                     )
                     ThemeOption(
-                        label = "浅色",
+                        label = strings.themeLight,
                         selected = settings.themeMode == 1,
                         onClick = { onSettingsChange(settings.copy(themeMode = 1)) },
                         modifier = Modifier.weight(1f),
                     )
                     ThemeOption(
-                        label = "深色",
+                        label = strings.themeDark,
                         selected = settings.themeMode == 2,
                         onClick = { onSettingsChange(settings.copy(themeMode = 2)) },
                         modifier = Modifier.weight(1f),
@@ -233,13 +270,13 @@ fun SettingsScreen(
                 Spacer(Modifier.height(14.dp))
 
                 AppText(
-                    text = "正文字号",
+                    text = strings.fontSizeTitle,
                     style = styles.title4,
                     color = palette.onSurface,
                 )
                 Spacer(Modifier.height(4.dp))
                 AppText(
-                    text = "调整编辑与预览时的文字大小。",
+                    text = strings.fontSizeSummary,
                     style = styles.body2,
                     color = palette.onSurfaceVariant,
                 )
@@ -248,7 +285,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FontScaleLabels.forEachIndexed { index, label ->
+                    strings.fontScaleLabels.forEachIndexed { index, label ->
                         ThemeOption(
                             label = label,
                             selected = settings.fontScale == index,
@@ -268,13 +305,13 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         AppText(
-                            text = "显示字数统计",
+                            text = strings.showCharCountTitle,
                             style = styles.title4,
                             color = palette.onSurface,
                         )
                         Spacer(Modifier.height(4.dp))
                         AppText(
-                            text = "在编辑页实时统计正文中的非空白字符。",
+                            text = strings.showCharCountSummary,
                             style = styles.body2,
                             color = palette.onSurfaceVariant,
                         )
@@ -288,20 +325,20 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(14.dp))
-            AppSectionTitle(text = "编辑")
+            AppSectionTitle(text = strings.editSection)
             AppCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 22.dp,
                 contentPadding = PaddingValues(18.dp),
             ) {
                 AppText(
-                    text = "新建文本笔记的默认格式",
+                    text = strings.defaultFormatTitle,
                     style = styles.title4,
                     color = palette.onSurface,
                 )
                 Spacer(Modifier.height(4.dp))
                 AppText(
-                    text = "Word、Excel、PPT 文档可在首页点击「新建」单独创建。",
+                    text = strings.defaultFormatSummary,
                     style = styles.body2,
                     color = palette.onSurfaceVariant,
                 )
@@ -312,7 +349,7 @@ fun SettingsScreen(
                 ) {
                     TextNoteFormats.forEach { format ->
                         ThemeOption(
-                            label = format.label,
+                            label = noteFormatLabel(format.label, strings),
                             selected = settings.defaultFormat == format,
                             onClick = { onSettingsChange(settings.copy(defaultFormat = format)) },
                             modifier = Modifier.weight(1f),
@@ -322,7 +359,7 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(14.dp))
-            AppSectionTitle(text = "数据")
+            AppSectionTitle(text = strings.dataSection)
             AppCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 22.dp,
@@ -332,14 +369,14 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    StatCell(value = activeCount, label = "笔记", modifier = Modifier.weight(1f))
+                    StatCell(value = activeCount, label = strings.navNotes, modifier = Modifier.weight(1f))
                     StatCell(value = officeCount, label = "Office", modifier = Modifier.weight(1f))
-                    StatCell(value = favoriteCount, label = "收藏", modifier = Modifier.weight(1f))
-                    StatCell(value = trashCount, label = "回收站", modifier = Modifier.weight(1f))
+                    StatCell(value = favoriteCount, label = strings.navFavorites, modifier = Modifier.weight(1f))
+                    StatCell(value = trashCount, label = strings.navTrash, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))
                 AppText(
-                    text = "非空白字符合计 $totalChars 字",
+                    text = tr(strings.totalCharsSummary, totalChars),
                     style = styles.footnote2,
                     color = palette.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
@@ -350,9 +387,9 @@ fun SettingsScreen(
                 Spacer(Modifier.height(14.dp))
 
                 ActionRow(
-                    title = "导入本地 Office 文件",
-                    subtitle = "打开本机 .docx / .xlsx / .pptx 文件进行编辑。",
-                    buttonText = "选择文件",
+                    title = strings.importOfficeRowTitle,
+                    subtitle = strings.importOfficeRowSubtitle,
+                    buttonText = strings.chooseFileBtn,
                     primary = true,
                     onClick = { onImportOffice { message -> showMessage(message) } },
                 )
@@ -360,27 +397,27 @@ fun SettingsScreen(
                 AppDivider()
                 Spacer(Modifier.height(14.dp))
                 ActionRow(
-                    title = "导入文本或备份",
-                    subtitle = "粘贴 Markdown、纯文本，或恢复 JSON 备份。",
-                    buttonText = "导入",
+                    title = strings.importTextRowTitle,
+                    subtitle = strings.importTextRowSubtitle,
+                    buttonText = strings.importBtn,
                     onClick = { showImportDialog = true },
                 )
                 Spacer(Modifier.height(14.dp))
                 AppDivider()
                 Spacer(Modifier.height(14.dp))
                 ActionRow(
-                    title = "导出全部备份",
-                    subtitle = "生成包含全部笔记（含 Office 内容）与设置的 JSON 备份。",
-                    buttonText = "导出",
+                    title = strings.exportBackupRowTitle,
+                    subtitle = strings.exportBackupRowSubtitle,
+                    buttonText = strings.exportBtn,
                     onClick = { showBackupDialog = true },
                 )
                 Spacer(Modifier.height(14.dp))
                 AppDivider()
                 Spacer(Modifier.height(14.dp))
                 ActionRow(
-                    title = "清空回收站",
-                    subtitle = if (trashCount == 0) "回收站当前为空。" else "彻底删除回收站中的 $trashCount 篇笔记。",
-                    buttonText = "清空",
+                    title = strings.clearTrash,
+                    subtitle = if (trashCount == 0) strings.clearTrashSubtitleEmpty else tr(strings.clearTrashSubtitleCount, trashCount),
+                    buttonText = strings.clear,
                     danger = true,
                     enabled = trashCount > 0,
                     onClick = { showClearTrashDialog = true },
@@ -388,31 +425,31 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(14.dp))
-            AppSectionTitle(text = "关于")
+            AppSectionTitle(text = strings.aboutSection)
             AppCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 22.dp,
                 contentPadding = PaddingValues(18.dp),
             ) {
-                InfoRow(label = "版本", value = APP_VERSION)
+                InfoRow(label = strings.versionLabel, value = APP_VERSION)
                 Spacer(Modifier.height(12.dp))
                 AppDivider()
                 Spacer(Modifier.height(12.dp))
-                InfoRow(label = "支持格式", value = "MD / TXT / 待办 / DOCX / XLSX / PPTX")
+                InfoRow(label = strings.supportedFormatsLabel, value = "MD / TXT / 待办 / DOCX / XLSX / CSV / PPTX")
                 Spacer(Modifier.height(12.dp))
                 AppDivider()
                 Spacer(Modifier.height(12.dp))
                 InfoRow(
-                    label = "界面组件",
+                    label = strings.uiComponentsLabel,
                     value = if (settings.uiStyle == 1) "Material 3 (1.13.0)" else "Miuix $MIUIX_VERSION",
                 )
                 Spacer(Modifier.height(12.dp))
                 AppDivider()
                 Spacer(Modifier.height(12.dp))
-                InfoRow(label = "数据存储", value = "仅保存在本机")
+                InfoRow(label = strings.dataStorageLabel, value = strings.localOnlyValue)
                 Spacer(Modifier.height(14.dp))
                 AppTextButton(
-                    text = "查看 Miuix 组件库",
+                    text = strings.viewMiuixBtn,
                     onClick = {
                         try {
                             uriHandler.openUri("https://compose-miuix-ui.github.io/miuix/zh_CN/components/")
@@ -426,7 +463,7 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(20.dp))
             AppText(
-                text = "DefaultNotes · Miuix 与 Material 3 双主题构建",
+                text = strings.settingsFooter,
                 style = styles.footnote2,
                 color = palette.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
@@ -437,8 +474,8 @@ fun SettingsScreen(
 
         AppDialog(
             show = showClearTrashDialog,
-            title = "清空回收站？",
-            summary = "回收站中的 $trashCount 篇笔记将被彻底删除，且无法恢复。",
+            title = strings.clearTrash,
+            summary = tr(strings.clearTrashDialogSummary, trashCount),
             onDismissRequest = { showClearTrashDialog = false },
         ) {
             Row(
@@ -446,7 +483,7 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AppTextButton(
-                    text = "取消",
+                    text = strings.cancel,
                     onClick = { showClearTrashDialog = false },
                     modifier = Modifier.weight(1f),
                 )
@@ -458,7 +495,43 @@ fun SettingsScreen(
                     primary = true,
                     modifier = Modifier.weight(1f),
                 ) {
-                    AppText("清空")
+                    AppText(strings.clear)
+                }
+            }
+        }
+
+        AppDialog(
+            show = showLanguageDialog,
+            title = strings.languageTitle,
+            summary = strings.languageDialogSummary,
+            onDismissRequest = { showLanguageDialog = false },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppLanguage.entries.forEach { lang ->
+                    AppButton(
+                        onClick = {
+                            onSettingsChange(settings.copy(language = lang.code))
+                            showLanguageDialog = false
+                        },
+                        primary = settings.language == lang.code,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        AppText(
+                            text = if (lang == AppLanguage.SYSTEM) {
+                                val sysResolved = resolveLanguageCode("system")
+                                val name = AppLanguage.entries.firstOrNull { it.code == sysResolved }?.nativeName ?: "English"
+                                "${strings.themeSystem} / System ($name)"
+                            } else {
+                                lang.nativeName + "  ·  " + lang.englishName
+                            },
+                            style = styles.footnote1,
+                        )
+                    }
                 }
             }
         }
@@ -469,11 +542,11 @@ fun SettingsScreen(
                 onDismiss = { showImportDialog = false },
                 onImportText = { text, format ->
                     val result = onImportText(text, format)
-                    showMessage(result.message)
+                    showMessage(com.defaultnotes.app.i18n.localizedImportMessage(result, strings))
                 },
                 onImportBackup = { text ->
                     val result = onImportBackup(text)
-                    showMessage(result.message)
+                    showMessage(com.defaultnotes.app.i18n.localizedImportMessage(result, strings))
                 },
                 onImportOffice = {
                     onImportOffice { message -> showMessage(message) }

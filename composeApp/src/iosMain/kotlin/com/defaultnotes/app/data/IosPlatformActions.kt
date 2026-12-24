@@ -121,6 +121,7 @@ class IosPlatformActions : PlatformActions {
             UTType.typeWithFilenameExtension("docx"),
             UTType.typeWithFilenameExtension("xlsx"),
             UTType.typeWithFilenameExtension("pptx"),
+            UTType.typeWithFilenameExtension("csv"),
         )
         val picker = UIDocumentPickerViewController(
             forOpeningContentTypes = types,

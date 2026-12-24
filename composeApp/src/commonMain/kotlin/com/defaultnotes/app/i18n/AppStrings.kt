@@ -1,0 +1,603 @@
+package com.defaultnotes.app.i18n
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.intl.Locale
+
+enum class AppLanguage(val code: String, val nativeName: String, val englishName: String) {
+    SYSTEM("system", "跟随系统", "System default"),
+    SIMPLIFIED_CHINESE("zh-CN", "简体中文", "Simplified Chinese"),
+    TRADITIONAL_CHINESE("zh-TW", "繁體中文", "Traditional Chinese"),
+    ENGLISH("en", "English", "English"),
+    JAPANESE("ja", "日本語", "Japanese"),
+    KOREAN("ko", "한국어", "Korean"),
+    SPANISH("es", "Español", "Spanish"),
+}
+
+fun systemLanguageCode(): String {
+    val locale = Locale.current
+    val lang = locale.language.lowercase()
+    val region = locale.region.uppercase()
+    return when (lang) {
+        "zh" -> if (region in listOf("TW", "HK", "MO")) "zh-TW" else "zh-CN"
+        "ja" -> "ja"
+        "ko" -> "ko"
+        "es" -> "es"
+        "en" -> "en"
+        else -> "en"
+    }
+}
+
+val LocalAppStrings = staticCompositionLocalOf<AppStrings> { StringsEn }
+
+@Composable
+fun appStrings(): AppStrings = LocalAppStrings.current
+
+data class AppStringsA(
+    val navNotes: String,
+    val navFavorites: String,
+    val navTrash: String,
+    val all: String,
+    val search: String,
+    val closeSearch: String,
+    val sort: String,
+    val clearTrash: String,
+    val settings: String,
+    val back: String,
+    val cancel: String,
+    val confirm: String,
+    val delete: String,
+    val clear: String,
+    val add: String,
+    val done: String,
+    val copy: String,
+    val share: String,
+    val restore: String,
+    val deleteForever: String,
+    val moveToTrash: String,
+    val moreActions: String,
+    val saveAsCopy: String,
+    val exportAndShare: String,
+    val preview: String,
+    val backToEdit: String,
+    val favorite: String,
+    val unfavorite: String,
+    val pin: String,
+    val unpin: String,
+    val untitledNote: String,
+    val emptyPreview: String,
+    val favoritesTitle: String,
+    val trashTitle: String,
+    val newLabel: String,
+    val trashCountSummary: String,
+    val searchResultSummary: String,
+    val tagFilterSummary: String,
+    val favoriteCountSummary: String,
+    val homeSubtitle: String,
+    val searchFieldLabel: String,
+    val pinnedFavorites: String,
+    val pinned: String,
+    val deletedSection: String,
+    val notesSection: String,
+    val restoredMessage: String,
+    val deletedForeverMessage: String,
+    val trashClearedMessage: String,
+    val createDialogTitle: String,
+    val createDialogSummary: String,
+    val importLocalOfficeBtn: String,
+    val fromTemplateBtn: String,
+    val templatesTitle: String,
+    val templatesSummary: String,
+    val deleteForeverDialogTitle: String,
+    val deleteForeverDialogSummary: String,
+    val clearTrashDialogSummary: String,
+    val sortDialogTitle: String,
+    val sortDialogSummary: String,
+    val sortLabels: List<String>,
+    val filterText: String,
+    val formatPlainLabel: String,
+    val formatChecklistLabel: String,
+    val formatWordLabel: String,
+    val formatExcelLabel: String,
+    val formatPowerpointLabel: String,
+    val checklistBadge: String,
+    val deletedAtPrefix: String,
+    val updatedAtPrefix: String,
+    val emptyNoResultsTitle: String,
+    val emptyNoResultsMsg: String,
+    val emptyTagTitle: String,
+    val emptyTagMsg: String,
+    val emptyFavTitle: String,
+    val emptyFavMsg: String,
+    val emptyTrashTitle: String,
+    val emptyTrashMsg: String,
+    val emptyDefaultTitle: String,
+    val emptyDefaultMsg: String,
+    val clearSearchBtn: String,
+    val clearTagFilterBtn: String,
+    val newFirstItemBtn: String,
+    val pinnedDesc: String,
+    val favoriteDesc: String,
+    val categories: List<String>,
+    val fontScaleLabels: List<String>,
+    val timeJustNow: String,
+    val timeMinutesAgo: String,
+    val timeHoursAgo: String,
+    val timeYesterday: String,
+    val newNoteTitle: String,
+    val editNoteTitle: String,
+    val titleLabel: String,
+    val formatLabel: String,
+    val categoryLabel: String,
+    val tagsLabel: String,
+    val addTagShort: String,
+    val paperLabel: String,
+    val charCountSuffix: String,
+    val toolBold: String,
+    val toolItalic: String,
+    val toolStrike: String,
+    val toolBullet: String,
+    val toolTodo: String,
+    val toolQuote: String,
+    val toolCode: String,
+    val toolCodeBlock: String,
+    val toolDivider: String,
+    val toolLink: String,
+    val addTodoBtn: String,
+    val clearDoneBtn: String,
+    val todoProgress: String,
+    val noTodos: String,
+    val plainModeHint: String,
+    val editorLabelMarkdown: String,
+    val editorLabelPlain: String,
+    val editorLabelChecklist: String,
+    val autoSavedAt: String,
+    val previewHint: String,
+    val autosaveHint: String,
+    val trashDialogTitle: String,
+    val trashDialogSummary: String,
+    val thisNote: String,
+    val addTagTitle: String,
+    val addTagSummary: String,
+    val tagNameLabel: String,
+    val maxTagsMsg: String,
+    val tagExistsMsg: String,
+    val duplicateSuffix: String,
+    val titleHintWord: String,
+    val titleHintExcel: String,
+    val titleHintPpt: String,
+    val untitledWord: String,
+    val untitledExcel: String,
+    val untitledPpt: String,
+    val exportNativeDesc: String,
+    val previewLayoutDesc: String,
+    val officeAutoSaved: String,
+    val officeAutosaveHint: String,
+)
+
+data class AppStringsB(
+    val shareOpenedMsg: String,
+    val maxTagsShortSummary: String,
+    val tagsShort: String,
+    val addParagraphBtn: String,
+    val styleNormal: String,
+    val styleH1: String,
+    val styleH2: String,
+    val styleBullet: String,
+    val styleNumbered: String,
+    val moveUp: String,
+    val headingPlaceholder: String,
+    val subheadingPlaceholder: String,
+    val bulletLabel: String,
+    val numberedLabel: String,
+    val paragraphInputLabel: String,
+    val paragraphStyleTitle: String,
+    val paragraphStyleSummary: String,
+    val alignLeft: String,
+    val alignCenter: String,
+    val alignRight: String,
+    val addSheet: String,
+    val renameSheet: String,
+    val deleteSheet: String,
+    val addRow: String,
+    val addCol: String,
+    val deleteSelectedRow: String,
+    val deleteSelectedCol: String,
+    val currentCellLabel: String,
+    val cellInputLabel: String,
+    val pasteTableBtn: String,
+    val exportCsvText: String,
+    val clipboardEmptyTable: String,
+    val pasteTableFailed: String,
+    val pasteSuccessMsg: String,
+    val renameSheetTitle: String,
+    val renameSheetSummary: String,
+    val sheetNameLabel: String,
+    val formulaHint: String,
+    val slidePageChip: String,
+    val newSlideBtn: String,
+    val newSlideDefaultTitle: String,
+    val slideTitleLabel: String,
+    val slideBodyLabel: String,
+    val slideNotesLabel: String,
+    val duplicateSlide: String,
+    val moveForward: String,
+    val moveBackward: String,
+    val deleteSlide: String,
+    val layoutLabel: String,
+    val layoutStandard: String,
+    val layoutCover: String,
+    val layoutSection: String,
+    val themeColorLabel: String,
+    val slideTitlePlaceholder: String,
+    val slideBodyPlaceholder: String,
+    val settingsTitle: String,
+    val appTagline: String,
+    val appearanceSection: String,
+    val uiStyleTitle: String,
+    val uiStyleM3Summary: String,
+    val uiStyleMiuixSummary: String,
+    val miuixStyleLabel: String,
+    val themeModeTitle: String,
+    val themeModeSummary: String,
+    val themeSystem: String,
+    val themeLight: String,
+    val themeDark: String,
+    val fontSizeTitle: String,
+    val fontSizeSummary: String,
+    val showCharCountTitle: String,
+    val showCharCountSummary: String,
+    val languageTitle: String,
+    val languageSummary: String,
+    val languageDialogSummary: String,
+    val editSection: String,
+    val defaultFormatTitle: String,
+    val defaultFormatSummary: String,
+    val dataSection: String,
+    val totalCharsSummary: String,
+    val importOfficeRowTitle: String,
+    val importOfficeRowSubtitle: String,
+    val chooseFileBtn: String,
+    val importTextRowTitle: String,
+    val importTextRowSubtitle: String,
+    val importBtn: String,
+    val exportBackupRowTitle: String,
+    val exportBackupRowSubtitle: String,
+    val exportBtn: String,
+    val clearTrashSubtitleEmpty: String,
+    val clearTrashSubtitleCount: String,
+    val aboutSection: String,
+    val versionLabel: String,
+    val supportedFormatsLabel: String,
+    val uiComponentsLabel: String,
+    val dataStorageLabel: String,
+    val localOnlyValue: String,
+    val viewMiuixBtn: String,
+    val settingsFooter: String,
+    val plainTextLabel: String,
+    val exportDialogTitle: String,
+    val exportOfficeSummary: String,
+    val exportTextSummary: String,
+    val copiedFormatMsg: String,
+    val shareTextBtn: String,
+    val nativeFileLabel: String,
+    val nativeFileHint: String,
+    val saveFileBtn: String,
+    val shareFileBtn: String,
+    val shareFileOpenedMsg: String,
+    val exportBackupSummary: String,
+    val copiedBackupMsg: String,
+    val backupShareTitle: String,
+    val shareBtn: String,
+    val importDialogTitle: String,
+    val importDialogSummary: String,
+    val chooseLocalOfficeBtn: String,
+    val pasteFromClipboardBtn: String,
+    val clipboardEmptyText: String,
+    val importTextFieldLabel: String,
+    val formatAuto: String,
+    val restoreJsonBtn: String,
+    val jsonStartBraceMsg: String,
+    val importAsNoteBtn: String,
+    val noContentToImport: String,
+    val importedNoteFallbackTitle: String,
+    val importTag: String,
+    val officeTag: String,
+    val backupInvalidMsg: String,
+    val backupEmptyMsg: String,
+    val importResultAddedUpdated: String,
+    val importResultAdded: String,
+    val importResultUpdated: String,
+    val importResultNone: String,
+    val officeImportedMsg: String,
+    val officeImportFailed: String,
+    val officeInvalidFileHint: String,
+    val exportLabelTags: String,
+    val exportLabelCategory: String,
+    val exportLabelUpdated: String,
+)
+
+data class AppStrings(
+    val a: AppStringsA,
+    val b: AppStringsB,
+) {
+    val navNotes: String get() = a.navNotes
+    val navFavorites: String get() = a.navFavorites
+    val navTrash: String get() = a.navTrash
+    val all: String get() = a.all
+    val search: String get() = a.search
+    val closeSearch: String get() = a.closeSearch
+    val sort: String get() = a.sort
+    val clearTrash: String get() = a.clearTrash
+    val settings: String get() = a.settings
+    val back: String get() = a.back
+    val cancel: String get() = a.cancel
+    val confirm: String get() = a.confirm
+    val delete: String get() = a.delete
+    val clear: String get() = a.clear
+    val add: String get() = a.add
+    val done: String get() = a.done
+    val copy: String get() = a.copy
+    val share: String get() = a.share
+    val restore: String get() = a.restore
+    val deleteForever: String get() = a.deleteForever
+    val moveToTrash: String get() = a.moveToTrash
+    val moreActions: String get() = a.moreActions
+    val saveAsCopy: String get() = a.saveAsCopy
+    val exportAndShare: String get() = a.exportAndShare
+    val preview: String get() = a.preview
+    val backToEdit: String get() = a.backToEdit
+    val favorite: String get() = a.favorite
+    val unfavorite: String get() = a.unfavorite
+    val pin: String get() = a.pin
+    val unpin: String get() = a.unpin
+    val untitledNote: String get() = a.untitledNote
+    val emptyPreview: String get() = a.emptyPreview
+    val favoritesTitle: String get() = a.favoritesTitle
+    val trashTitle: String get() = a.trashTitle
+    val newLabel: String get() = a.newLabel
+    val trashCountSummary: String get() = a.trashCountSummary
+    val searchResultSummary: String get() = a.searchResultSummary
+    val tagFilterSummary: String get() = a.tagFilterSummary
+    val favoriteCountSummary: String get() = a.favoriteCountSummary
+    val homeSubtitle: String get() = a.homeSubtitle
+    val searchFieldLabel: String get() = a.searchFieldLabel
+    val pinnedFavorites: String get() = a.pinnedFavorites
+    val pinned: String get() = a.pinned
+    val deletedSection: String get() = a.deletedSection
+    val notesSection: String get() = a.notesSection
+    val restoredMessage: String get() = a.restoredMessage
+    val deletedForeverMessage: String get() = a.deletedForeverMessage
+    val trashClearedMessage: String get() = a.trashClearedMessage
+    val createDialogTitle: String get() = a.createDialogTitle
+    val createDialogSummary: String get() = a.createDialogSummary
+    val importLocalOfficeBtn: String get() = a.importLocalOfficeBtn
+    val fromTemplateBtn: String get() = a.fromTemplateBtn
+    val templatesTitle: String get() = a.templatesTitle
+    val templatesSummary: String get() = a.templatesSummary
+    val deleteForeverDialogTitle: String get() = a.deleteForeverDialogTitle
+    val deleteForeverDialogSummary: String get() = a.deleteForeverDialogSummary
+    val clearTrashDialogSummary: String get() = a.clearTrashDialogSummary
+    val sortDialogTitle: String get() = a.sortDialogTitle
+    val sortDialogSummary: String get() = a.sortDialogSummary
+    val sortLabels: List<String> get() = a.sortLabels
+    val filterText: String get() = a.filterText
+    val formatPlainLabel: String get() = a.formatPlainLabel
+    val formatChecklistLabel: String get() = a.formatChecklistLabel
+    val formatWordLabel: String get() = a.formatWordLabel
+    val formatExcelLabel: String get() = a.formatExcelLabel
+    val formatPowerpointLabel: String get() = a.formatPowerpointLabel
+    val checklistBadge: String get() = a.checklistBadge
+    val deletedAtPrefix: String get() = a.deletedAtPrefix
+    val updatedAtPrefix: String get() = a.updatedAtPrefix
+    val emptyNoResultsTitle: String get() = a.emptyNoResultsTitle
+    val emptyNoResultsMsg: String get() = a.emptyNoResultsMsg
+    val emptyTagTitle: String get() = a.emptyTagTitle
+    val emptyTagMsg: String get() = a.emptyTagMsg
+    val emptyFavTitle: String get() = a.emptyFavTitle
+    val emptyFavMsg: String get() = a.emptyFavMsg
+    val emptyTrashTitle: String get() = a.emptyTrashTitle
+    val emptyTrashMsg: String get() = a.emptyTrashMsg
+    val emptyDefaultTitle: String get() = a.emptyDefaultTitle
+    val emptyDefaultMsg: String get() = a.emptyDefaultMsg
+    val clearSearchBtn: String get() = a.clearSearchBtn
+    val clearTagFilterBtn: String get() = a.clearTagFilterBtn
+    val newFirstItemBtn: String get() = a.newFirstItemBtn
+    val pinnedDesc: String get() = a.pinnedDesc
+    val favoriteDesc: String get() = a.favoriteDesc
+    val categories: List<String> get() = a.categories
+    val fontScaleLabels: List<String> get() = a.fontScaleLabels
+    val timeJustNow: String get() = a.timeJustNow
+    val timeMinutesAgo: String get() = a.timeMinutesAgo
+    val timeHoursAgo: String get() = a.timeHoursAgo
+    val timeYesterday: String get() = a.timeYesterday
+    val newNoteTitle: String get() = a.newNoteTitle
+    val editNoteTitle: String get() = a.editNoteTitle
+    val titleLabel: String get() = a.titleLabel
+    val formatLabel: String get() = a.formatLabel
+    val categoryLabel: String get() = a.categoryLabel
+    val tagsLabel: String get() = a.tagsLabel
+    val addTagShort: String get() = a.addTagShort
+    val paperLabel: String get() = a.paperLabel
+    val charCountSuffix: String get() = a.charCountSuffix
+    val toolBold: String get() = a.toolBold
+    val toolItalic: String get() = a.toolItalic
+    val toolStrike: String get() = a.toolStrike
+    val toolBullet: String get() = a.toolBullet
+    val toolTodo: String get() = a.toolTodo
+    val toolQuote: String get() = a.toolQuote
+    val toolCode: String get() = a.toolCode
+    val toolCodeBlock: String get() = a.toolCodeBlock
+    val toolDivider: String get() = a.toolDivider
+    val toolLink: String get() = a.toolLink
+    val addTodoBtn: String get() = a.addTodoBtn
+    val clearDoneBtn: String get() = a.clearDoneBtn
+    val todoProgress: String get() = a.todoProgress
+    val noTodos: String get() = a.noTodos
+    val plainModeHint: String get() = a.plainModeHint
+    val editorLabelMarkdown: String get() = a.editorLabelMarkdown
+    val editorLabelPlain: String get() = a.editorLabelPlain
+    val editorLabelChecklist: String get() = a.editorLabelChecklist
+    val autoSavedAt: String get() = a.autoSavedAt
+    val previewHint: String get() = a.previewHint
+    val autosaveHint: String get() = a.autosaveHint
+    val trashDialogTitle: String get() = a.trashDialogTitle
+    val trashDialogSummary: String get() = a.trashDialogSummary
+    val thisNote: String get() = a.thisNote
+    val addTagTitle: String get() = a.addTagTitle
+    val addTagSummary: String get() = a.addTagSummary
+    val tagNameLabel: String get() = a.tagNameLabel
+    val maxTagsMsg: String get() = a.maxTagsMsg
+    val tagExistsMsg: String get() = a.tagExistsMsg
+    val duplicateSuffix: String get() = a.duplicateSuffix
+    val titleHintWord: String get() = a.titleHintWord
+    val titleHintExcel: String get() = a.titleHintExcel
+    val titleHintPpt: String get() = a.titleHintPpt
+    val untitledWord: String get() = a.untitledWord
+    val untitledExcel: String get() = a.untitledExcel
+    val untitledPpt: String get() = a.untitledPpt
+    val exportNativeDesc: String get() = a.exportNativeDesc
+    val previewLayoutDesc: String get() = a.previewLayoutDesc
+    val officeAutoSaved: String get() = a.officeAutoSaved
+    val officeAutosaveHint: String get() = a.officeAutosaveHint
+    val shareOpenedMsg: String get() = b.shareOpenedMsg
+    val maxTagsShortSummary: String get() = b.maxTagsShortSummary
+    val tagsShort: String get() = b.tagsShort
+    val addParagraphBtn: String get() = b.addParagraphBtn
+    val styleNormal: String get() = b.styleNormal
+    val styleH1: String get() = b.styleH1
+    val styleH2: String get() = b.styleH2
+    val styleBullet: String get() = b.styleBullet
+    val styleNumbered: String get() = b.styleNumbered
+    val moveUp: String get() = b.moveUp
+    val headingPlaceholder: String get() = b.headingPlaceholder
+    val subheadingPlaceholder: String get() = b.subheadingPlaceholder
+    val bulletLabel: String get() = b.bulletLabel
+    val numberedLabel: String get() = b.numberedLabel
+    val paragraphInputLabel: String get() = b.paragraphInputLabel
+    val paragraphStyleTitle: String get() = b.paragraphStyleTitle
+    val paragraphStyleSummary: String get() = b.paragraphStyleSummary
+    val alignLeft: String get() = b.alignLeft
+    val alignCenter: String get() = b.alignCenter
+    val alignRight: String get() = b.alignRight
+    val addSheet: String get() = b.addSheet
+    val renameSheet: String get() = b.renameSheet
+    val deleteSheet: String get() = b.deleteSheet
+    val addRow: String get() = b.addRow
+    val addCol: String get() = b.addCol
+    val deleteSelectedRow: String get() = b.deleteSelectedRow
+    val deleteSelectedCol: String get() = b.deleteSelectedCol
+    val currentCellLabel: String get() = b.currentCellLabel
+    val cellInputLabel: String get() = b.cellInputLabel
+    val pasteTableBtn: String get() = b.pasteTableBtn
+    val exportCsvText: String get() = b.exportCsvText
+    val clipboardEmptyTable: String get() = b.clipboardEmptyTable
+    val pasteTableFailed: String get() = b.pasteTableFailed
+    val pasteSuccessMsg: String get() = b.pasteSuccessMsg
+    val renameSheetTitle: String get() = b.renameSheetTitle
+    val renameSheetSummary: String get() = b.renameSheetSummary
+    val sheetNameLabel: String get() = b.sheetNameLabel
+    val formulaHint: String get() = b.formulaHint
+    val slidePageChip: String get() = b.slidePageChip
+    val newSlideBtn: String get() = b.newSlideBtn
+    val newSlideDefaultTitle: String get() = b.newSlideDefaultTitle
+    val slideTitleLabel: String get() = b.slideTitleLabel
+    val slideBodyLabel: String get() = b.slideBodyLabel
+    val slideNotesLabel: String get() = b.slideNotesLabel
+    val duplicateSlide: String get() = b.duplicateSlide
+    val moveForward: String get() = b.moveForward
+    val moveBackward: String get() = b.moveBackward
+    val deleteSlide: String get() = b.deleteSlide
+    val layoutLabel: String get() = b.layoutLabel
+    val layoutStandard: String get() = b.layoutStandard
+    val layoutCover: String get() = b.layoutCover
+    val layoutSection: String get() = b.layoutSection
+    val themeColorLabel: String get() = b.themeColorLabel
+    val slideTitlePlaceholder: String get() = b.slideTitlePlaceholder
+    val slideBodyPlaceholder: String get() = b.slideBodyPlaceholder
+    val settingsTitle: String get() = b.settingsTitle
+    val appTagline: String get() = b.appTagline
+    val appearanceSection: String get() = b.appearanceSection
+    val uiStyleTitle: String get() = b.uiStyleTitle
+    val uiStyleM3Summary: String get() = b.uiStyleM3Summary
+    val uiStyleMiuixSummary: String get() = b.uiStyleMiuixSummary
+    val miuixStyleLabel: String get() = b.miuixStyleLabel
+    val themeModeTitle: String get() = b.themeModeTitle
+    val themeModeSummary: String get() = b.themeModeSummary
+    val themeSystem: String get() = b.themeSystem
+    val themeLight: String get() = b.themeLight
+    val themeDark: String get() = b.themeDark
+    val fontSizeTitle: String get() = b.fontSizeTitle
+    val fontSizeSummary: String get() = b.fontSizeSummary
+    val showCharCountTitle: String get() = b.showCharCountTitle
+    val showCharCountSummary: String get() = b.showCharCountSummary
+    val languageTitle: String get() = b.languageTitle
+    val languageSummary: String get() = b.languageSummary
+    val languageDialogSummary: String get() = b.languageDialogSummary
+    val editSection: String get() = b.editSection
+    val defaultFormatTitle: String get() = b.defaultFormatTitle
+    val defaultFormatSummary: String get() = b.defaultFormatSummary
+    val dataSection: String get() = b.dataSection
+    val totalCharsSummary: String get() = b.totalCharsSummary
+    val importOfficeRowTitle: String get() = b.importOfficeRowTitle
+    val importOfficeRowSubtitle: String get() = b.importOfficeRowSubtitle
+    val chooseFileBtn: String get() = b.chooseFileBtn
+    val importTextRowTitle: String get() = b.importTextRowTitle
+    val importTextRowSubtitle: String get() = b.importTextRowSubtitle
+    val importBtn: String get() = b.importBtn
+    val exportBackupRowTitle: String get() = b.exportBackupRowTitle
+    val exportBackupRowSubtitle: String get() = b.exportBackupRowSubtitle
+    val exportBtn: String get() = b.exportBtn
+    val clearTrashSubtitleEmpty: String get() = b.clearTrashSubtitleEmpty
+    val clearTrashSubtitleCount: String get() = b.clearTrashSubtitleCount
+    val aboutSection: String get() = b.aboutSection
+    val versionLabel: String get() = b.versionLabel
+    val supportedFormatsLabel: String get() = b.supportedFormatsLabel
+    val uiComponentsLabel: String get() = b.uiComponentsLabel
+    val dataStorageLabel: String get() = b.dataStorageLabel
+    val localOnlyValue: String get() = b.localOnlyValue
+    val viewMiuixBtn: String get() = b.viewMiuixBtn
+    val settingsFooter: String get() = b.settingsFooter
+    val plainTextLabel: String get() = b.plainTextLabel
+    val exportDialogTitle: String get() = b.exportDialogTitle
+    val exportOfficeSummary: String get() = b.exportOfficeSummary
+    val exportTextSummary: String get() = b.exportTextSummary
+    val copiedFormatMsg: String get() = b.copiedFormatMsg
+    val shareTextBtn: String get() = b.shareTextBtn
+    val nativeFileLabel: String get() = b.nativeFileLabel
+    val nativeFileHint: String get() = b.nativeFileHint
+    val saveFileBtn: String get() = b.saveFileBtn
+    val shareFileBtn: String get() = b.shareFileBtn
+    val shareFileOpenedMsg: String get() = b.shareFileOpenedMsg
+    val exportBackupSummary: String get() = b.exportBackupSummary
+    val copiedBackupMsg: String get() = b.copiedBackupMsg
+    val backupShareTitle: String get() = b.backupShareTitle
+    val shareBtn: String get() = b.shareBtn
+    val importDialogTitle: String get() = b.importDialogTitle
+    val importDialogSummary: String get() = b.importDialogSummary
+    val chooseLocalOfficeBtn: String get() = b.chooseLocalOfficeBtn
+    val pasteFromClipboardBtn: String get() = b.pasteFromClipboardBtn
+    val clipboardEmptyText: String get() = b.clipboardEmptyText
+    val importTextFieldLabel: String get() = b.importTextFieldLabel
+    val formatAuto: String get() = b.formatAuto
+    val restoreJsonBtn: String get() = b.restoreJsonBtn
+    val jsonStartBraceMsg: String get() = b.jsonStartBraceMsg
+    val importAsNoteBtn: String get() = b.importAsNoteBtn
+    val noContentToImport: String get() = b.noContentToImport
+    val importedNoteFallbackTitle: String get() = b.importedNoteFallbackTitle
+    val importTag: String get() = b.importTag
+    val officeTag: String get() = b.officeTag
+    val backupInvalidMsg: String get() = b.backupInvalidMsg
+    val backupEmptyMsg: String get() = b.backupEmptyMsg
+    val importResultAddedUpdated: String get() = b.importResultAddedUpdated
+    val importResultAdded: String get() = b.importResultAdded
+    val importResultUpdated: String get() = b.importResultUpdated
+    val importResultNone: String get() = b.importResultNone
+    val officeImportedMsg: String get() = b.officeImportedMsg
+    val officeImportFailed: String get() = b.officeImportFailed
+    val officeInvalidFileHint: String get() = b.officeInvalidFileHint
+    val exportLabelTags: String get() = b.exportLabelTags
+    val exportLabelCategory: String get() = b.exportLabelCategory
+    val exportLabelUpdated: String get() = b.exportLabelUpdated
+}
+

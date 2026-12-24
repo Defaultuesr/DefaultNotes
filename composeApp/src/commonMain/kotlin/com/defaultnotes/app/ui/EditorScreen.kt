@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,8 +47,20 @@ import com.defaultnotes.app.data.PlatformActions
 import com.defaultnotes.app.data.currentTimeMillis
 import com.defaultnotes.app.data.newId
 import com.defaultnotes.app.data.platformFormatTime
+import com.defaultnotes.app.i18n.appStrings
+import com.defaultnotes.app.i18n.categoryLabel
+import com.defaultnotes.app.i18n.noteFormatLabel
+import com.defaultnotes.app.i18n.tr
 import com.defaultnotes.app.model.Note
+import com.defaultnotes.app.i18n.appStrings
+import com.defaultnotes.app.i18n.categoryLabel
+import com.defaultnotes.app.i18n.noteFormatLabel
+import com.defaultnotes.app.i18n.tr
 import com.defaultnotes.app.model.NoteCategories
+import com.defaultnotes.app.i18n.appStrings
+import com.defaultnotes.app.i18n.categoryLabel
+import com.defaultnotes.app.i18n.noteFormatLabel
+import com.defaultnotes.app.i18n.tr
 import com.defaultnotes.app.model.NoteFormat
 import com.defaultnotes.app.model.TextNoteFormats
 import com.defaultnotes.app.model.fontScaleFactor
@@ -72,6 +85,7 @@ fun EditorScreen(
 ) {
     val palette = appColors()
     val styles = appTextStyles()
+    val strings = appStrings()
     val noteId = rememberSaveable { existing?.id ?: newId() }
     val createdAt = rememberSaveable { existing?.createdAt ?: currentTimeMillis() }
 
@@ -196,39 +210,39 @@ fun EditorScreen(
     AppScaffold(
         topBar = {
             AppSmallTopBar(
-                title = if (existing == null) "新建笔记" else "编辑笔记",
+                title = if (existing == null) strings.newNoteTitle else strings.editNoteTitle,
                 navigationIcon = {
                     AppIconButton(onClick = { finish() }) {
-                        AppIcon(imageVector = AppIcons.Back, contentDescription = "返回")
+                        AppIcon(imageVector = AppIcons.Back, contentDescription = strings.back)
                     }
                 },
                 actions = {
                     AppIconButton(onClick = { preview = !preview }) {
                         AppIcon(
                             imageVector = AppIcons.Preview,
-                            contentDescription = if (preview) "返回编辑" else "预览",
+                            contentDescription = if (preview) strings.backToEdit else strings.preview,
                             tint = if (preview) palette.primary else palette.onSurface,
                         )
                     }
                     if (existing == null) {
-                        AppTextButton(text = "完成", onClick = { finish() })
+                        AppTextButton(text = strings.done, onClick = { finish() })
                     } else {
                         AppIconButton(onClick = { isFavorite = !isFavorite }) {
                             AppIcon(
                                 imageVector = if (isFavorite) AppIcons.FavoriteFill else AppIcons.Favorite,
-                                contentDescription = if (isFavorite) "取消收藏" else "收藏",
+                                contentDescription = if (isFavorite) strings.unfavorite else strings.favorite,
                                 tint = if (isFavorite) palette.primary else palette.onSurface,
                             )
                         }
                         AppIconButton(onClick = { isPinned = !isPinned }) {
                             AppIcon(
                                 imageVector = if (isPinned) AppIcons.Pin else AppIcons.Unpin,
-                                contentDescription = if (isPinned) "取消置顶" else "置顶",
+                                contentDescription = if (isPinned) strings.unpin else strings.pin,
                                 tint = if (isPinned) palette.primary else palette.onSurface,
                             )
                         }
                         AppIconButton(onClick = { showMoreDialog = true }) {
-                            AppIcon(imageVector = AppIcons.More, contentDescription = "更多操作")
+                            AppIcon(imageVector = AppIcons.More, contentDescription = strings.moreActions)
                         }
                     }
                 },
@@ -248,7 +262,7 @@ fun EditorScreen(
                 value = title,
                 onValueChange = { title = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = "标题",
+                label = strings.titleLabel,
                 singleLine = true,
                 textStyle = styles.headline2,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -263,10 +277,10 @@ fun EditorScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AppText(
-                    text = "格式",
+                    text = strings.formatLabel,
                     style = styles.footnote1,
                     color = palette.onSurfaceVariant,
-                    modifier = Modifier.width(34.dp),
+                    modifier = Modifier.widthIn(min = 34.dp),
                 )
                 TextNoteFormats.forEach { item ->
                     AppButton(
@@ -274,7 +288,7 @@ fun EditorScreen(
                         primary = format == item,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
                     ) {
-                        AppText(text = item.label, style = styles.footnote1)
+                        AppText(text = noteFormatLabel(item.label, strings), style = styles.footnote1)
                     }
                 }
             }
@@ -288,10 +302,10 @@ fun EditorScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AppText(
-                    text = "分类",
+                    text = strings.categoryLabel,
                     style = styles.footnote1,
                     color = palette.onSurfaceVariant,
-                    modifier = Modifier.width(34.dp),
+                    modifier = Modifier.widthIn(min = 34.dp),
                 )
                 NoteCategories.forEach { item ->
                     AppButton(
@@ -299,7 +313,7 @@ fun EditorScreen(
                         primary = category == item,
                         contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
                     ) {
-                        AppText(text = item, style = styles.footnote1)
+                        AppText(text = categoryLabel(item, strings), style = styles.footnote1)
                     }
                 }
             }
@@ -313,10 +327,10 @@ fun EditorScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AppText(
-                    text = "标签",
+                    text = strings.tagsLabel,
                     style = styles.footnote1,
                     color = palette.onSurfaceVariant,
-                    modifier = Modifier.width(34.dp),
+                    modifier = Modifier.widthIn(min = 34.dp),
                 )
                 tags.forEach { tag ->
                     Row(
@@ -346,7 +360,7 @@ fun EditorScreen(
                     },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
-                    AppText(text = "+ 添加", style = styles.footnote1)
+                    AppText(text = strings.addTagShort, style = styles.footnote1)
                 }
             }
 
@@ -356,10 +370,10 @@ fun EditorScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AppText(
-                    text = "纸张",
+                    text = strings.paperLabel,
                     style = styles.footnote1,
                     color = palette.onSurfaceVariant,
-                    modifier = Modifier.width(34.dp),
+                    modifier = Modifier.widthIn(min = 34.dp),
                 )
                 NotePapers.forEachIndexed { index, _ ->
                     val itemPaper = rememberResolvedPaper(index)
@@ -391,7 +405,7 @@ fun EditorScreen(
                 Spacer(Modifier.weight(1f))
                 if (showCharCount) {
                     AppText(
-                        text = "$charCount 字",
+                        text = tr(strings.charCountSuffix, charCount),
                         style = styles.footnote2,
                         color = palette.onSurfaceVariant,
                         textAlign = TextAlign.End,
@@ -411,16 +425,16 @@ fun EditorScreen(
                     ) {
                         EditorTool("H1") { insertLinePrefix("# ") }
                         EditorTool("H2") { insertLinePrefix("## ") }
-                        EditorTool("粗体") { wrapSelection("**") }
-                        EditorTool("斜体") { wrapSelection("*") }
-                        EditorTool("删除线") { wrapSelection("~~") }
-                        EditorTool("列表") { insertLinePrefix("- ") }
-                        EditorTool("待办") { insertLinePrefix("- [ ] ") }
-                        EditorTool("引用") { insertLinePrefix("> ") }
-                        EditorTool("代码") { wrapSelection("`") }
-                        EditorTool("代码块") { wrapSelection("```\n", "\n```") }
-                        EditorTool("分割线") { appendLine("---") }
-                        EditorTool("链接") { wrapSelection("[", "](https://)") }
+                        EditorTool(strings.toolBold) { wrapSelection("**") }
+                        EditorTool(strings.toolItalic) { wrapSelection("*") }
+                        EditorTool(strings.toolStrike) { wrapSelection("~~") }
+                        EditorTool(strings.toolBullet) { insertLinePrefix("- ") }
+                        EditorTool(strings.toolTodo) { insertLinePrefix("- [ ] ") }
+                        EditorTool(strings.toolQuote) { insertLinePrefix("> ") }
+                        EditorTool(strings.toolCode) { wrapSelection("`") }
+                        EditorTool(strings.toolCodeBlock) { wrapSelection("```\n", "\n```") }
+                        EditorTool(strings.toolDivider) { appendLine("---") }
+                        EditorTool(strings.toolLink) { wrapSelection("[", "](https://)") }
                     }
                 }
 
@@ -437,16 +451,16 @@ fun EditorScreen(
                             primary = true,
                             contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
                         ) {
-                            AppText("添加待办", style = styles.footnote1)
+                            AppText(strings.addTodoBtn, style = styles.footnote1)
                         }
-                        EditorTool("清除已完成") {
+                        EditorTool(strings.clearDoneBtn) {
                             val newText = contentValue.text.lines()
                                 .filterNot { isTaskDone(it) }
                                 .joinToString("\n")
                             replaceContent(newText, newText.length)
                         }
                         AppText(
-                            text = if (taskTotal > 0) "$taskDone/$taskTotal 已完成" else "还没有待办",
+                            text = if (taskTotal > 0) tr(strings.todoProgress, taskDone, taskTotal) else strings.noTodos,
                             style = styles.footnote2,
                             color = palette.onSurfaceVariant,
                         )
@@ -455,7 +469,7 @@ fun EditorScreen(
 
                 else -> {
                     AppText(
-                        text = "纯文本模式：不会解析 Markdown 标记，适合快速记录。",
+                        text = strings.plainModeHint,
                         style = styles.footnote2,
                         color = palette.onSurfaceVariant,
                     )
@@ -487,9 +501,9 @@ fun EditorScreen(
                     onValueChange = { contentValue = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = when (format) {
-                        NoteFormat.MARKDOWN -> "开始书写… 支持 Markdown 语法"
-                        NoteFormat.PLAIN -> "开始书写…"
-                        else -> "每行一个待办，例如：- [ ] 买牛奶"
+                        NoteFormat.MARKDOWN -> strings.editorLabelMarkdown
+                        NoteFormat.PLAIN -> strings.editorLabelPlain
+                        else -> strings.editorLabelChecklist
                     },
                     minLines = 14,
                     maxLines = 40,
@@ -503,9 +517,9 @@ fun EditorScreen(
             Spacer(Modifier.height(20.dp))
             AppText(
                 text = notice ?: when {
-                    savedAt > 0 -> "已自动保存 · ${platformFormatTime(savedAt)}"
-                    preview -> "预览模式：点击待办方框可切换完成状态。"
-                    else -> "内容会自动保存在本机，返回列表后仍可继续编辑。"
+                    savedAt > 0 -> tr(strings.autoSavedAt, platformFormatTime(savedAt))
+                    preview -> strings.previewHint
+                    else -> strings.autosaveHint
                 },
                 style = styles.footnote2,
                 color = if (notice != null) palette.primary else palette.onSurfaceVariant,
@@ -517,8 +531,8 @@ fun EditorScreen(
 
         AppDialog(
             show = showDeleteDialog,
-            title = "移到回收站？",
-            summary = "「${existing?.displayTitle ?: "这篇笔记"}」会移到回收站，可随时恢复。",
+            title = strings.trashDialogTitle,
+            summary = tr(strings.trashDialogSummary, existing?.title?.trim().takeUnless { it.isNullOrEmpty() } ?: strings.thisNote),
             onDismissRequest = { showDeleteDialog = false },
         ) {
             Row(
@@ -526,7 +540,7 @@ fun EditorScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AppTextButton(
-                    text = "取消",
+                    text = strings.cancel,
                     onClick = { showDeleteDialog = false },
                     modifier = Modifier.weight(1f),
                 )
@@ -539,14 +553,14 @@ fun EditorScreen(
                     primary = true,
                     modifier = Modifier.weight(1f),
                 ) {
-                    AppText("移到回收站")
+                    AppText(strings.moveToTrash)
                 }
             }
         }
 
         AppDialog(
             show = showMoreDialog,
-            title = "更多操作",
+            title = strings.moreActions,
             summary = existing?.displayTitle,
             onDismissRequest = { showMoreDialog = false },
         ) {
@@ -563,7 +577,7 @@ fun EditorScreen(
                 ) {
                     AppIcon(AppIcons.Export, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    AppText("导出与分享")
+                    AppText(strings.exportAndShare)
                 }
                 AppButton(
                     onClick = {
@@ -575,7 +589,7 @@ fun EditorScreen(
                 ) {
                     AppIcon(AppIcons.Copy, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    AppText("另存为副本")
+                    AppText(strings.saveAsCopy)
                 }
                 AppButton(
                     onClick = {
@@ -587,15 +601,15 @@ fun EditorScreen(
                 ) {
                     AppIcon(AppIcons.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = palette.error)
                     Spacer(Modifier.width(8.dp))
-                    AppText("移到回收站", color = palette.error)
+                    AppText(strings.moveToTrash, color = palette.error)
                 }
             }
         }
 
         AppDialog(
             show = showTagDialog,
-            title = "添加标签",
-            summary = "用标签整理笔记，最多添加 8 个。",
+            title = strings.addTagTitle,
+            summary = strings.addTagSummary,
             onDismissRequest = { showTagDialog = false },
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -603,7 +617,7 @@ fun EditorScreen(
                     value = tagInput,
                     onValueChange = { tagInput = it.take(16) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = "标签名称",
+                    label = strings.tagNameLabel,
                     singleLine = true,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -612,7 +626,7 @@ fun EditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     AppTextButton(
-                        text = "取消",
+                        text = strings.cancel,
                         onClick = { showTagDialog = false },
                         modifier = Modifier.weight(1f),
                     )
@@ -621,8 +635,8 @@ fun EditorScreen(
                             val tag = tagInput.trim().trimStart('#').trim().take(16)
                             when {
                                 tag.isEmpty() -> Unit
-                                tags.size >= 8 -> notice = "最多添加 8 个标签"
-                                tag in tags -> notice = "标签「$tag」已存在"
+                                tags.size >= 8 -> notice = strings.maxTagsMsg
+                                tag in tags -> notice = tr(strings.tagExistsMsg, tag)
                                 else -> tags = tags + tag
                             }
                             tagInput = ""
@@ -632,7 +646,7 @@ fun EditorScreen(
                         primary = true,
                         modifier = Modifier.weight(1f),
                     ) {
-                        AppText("添加")
+                        AppText(strings.add)
                     }
                 }
             }

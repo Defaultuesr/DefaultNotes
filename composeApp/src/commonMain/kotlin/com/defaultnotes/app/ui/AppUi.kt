@@ -249,6 +249,39 @@ fun AppText(
 }
 
 @Composable
+fun AppText(
+    text: androidx.compose.ui.text.AnnotatedString,
+    modifier: Modifier = Modifier,
+    style: TextStyle = appTextStyles().main,
+    color: Color = Color.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+    textAlign: TextAlign? = null,
+) {
+    if (isMaterialUi()) {
+        androidx.compose.material3.Text(
+            text = text,
+            modifier = modifier,
+            style = style,
+            color = color,
+            maxLines = maxLines,
+            overflow = overflow,
+            textAlign = textAlign,
+        )
+    } else {
+        top.yukonga.miuix.kmp.basic.Text(
+            text = text,
+            modifier = modifier,
+            style = style,
+            color = color,
+            maxLines = maxLines,
+            overflow = overflow,
+            textAlign = textAlign ?: TextAlign.Unspecified,
+        )
+    }
+}
+
+@Composable
 fun AppIcon(
     imageVector: ImageVector,
     contentDescription: String?,

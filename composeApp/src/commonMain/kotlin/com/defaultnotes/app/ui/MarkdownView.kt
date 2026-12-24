@@ -194,7 +194,7 @@ fun MarkdownContent(
 
     if (content.isBlank()) {
         Text(
-            text = "还没有内容",
+            text = com.defaultnotes.app.i18n.appStrings().emptyPreview,
             style = MiuixTheme.textStyles.paragraph.copy(
                 fontSize = baseSize,
                 lineHeight = baseSize * 1.6f,
@@ -221,7 +221,7 @@ fun MarkdownContent(
     val blocks = remember(content) { parseMarkdown(content) }
     if (blocks.isEmpty()) {
         Text(
-            text = "还没有内容",
+            text = com.defaultnotes.app.i18n.appStrings().emptyPreview,
             style = MiuixTheme.textStyles.paragraph.copy(
                 fontSize = baseSize,
                 lineHeight = baseSize * 1.6f,

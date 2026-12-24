@@ -19,6 +19,13 @@
 
 > 预览图由共享的 Compose Multiplatform 界面离屏渲染生成，与 Android / iOS 运行的是同一套 UI 代码。
 
+## 1.3 新功能
+
+- **多语言界面**：支持简体中文、繁体中文、English、日本語、한국어、Español 及跟随系统，设置页实时切换
+- **内置模板库**：12 套精美模板（会议纪要、周报、待办清单、简历、预算表、课程表、项目计划等），6 种语言本地化并一键创建笔记或 Office 文档
+- **Excel 公式引擎**：支持 `SUM`、`AVERAGE`、`MIN`、`MAX`、`COUNT` 等常用函数、单元格引用与循环引用检测
+- **Office 体验增强**：Office 自动保存、从剪贴板/文件导入表格（CSV / TSV）、模板导入导出往返
+
 ## 1.2 新功能
 
 - **本地 Office 文档编辑与导出**：新增 Word（`.docx`）、Excel（`.xlsx`）、PowerPoint（`.pptx`）三种文档格式，无需 Office 软件即可在本地创建、编辑、导出与导入标准 OOXML 文件
@@ -50,10 +57,10 @@
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | [`DefaultNotes-v1.2.0.apk`](dist/DefaultNotes-v1.2.0.apk) | Release 构建，使用 debug 签名，可直接安装（minSdk 24） |
-| iOS | `DefaultNotes-v1.2.0-unsigned.ipa`（见 Release 附件与 CI Artifacts） | 未签名 IPA，由 GitHub Actions 的 macOS 构建环境生成 |
+| Android | [`DefaultNotes-v1.3.0.apk`](dist/DefaultNotes-v1.3.0.apk) | Release 构建，versionCode 4 / 1.3.0，使用 debug 签名可直接安装（minSdk 24） |
+| iOS | `DefaultNotes-v1.3.0-unsigned.ipa`（见 Release 附件与 CI Artifacts） | 未签名 IPA，由 GitHub Actions 的 macOS 构建环境生成 |
 
-历史版本：[v1.1.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.1.0-kmp)、[v1.0.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.0.0-kmp)。
+历史版本：[v1.2.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.2.0-kmp)、[v1.1.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.1.0-kmp)、[v1.0.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.0.0-kmp)。
 
 > **iOS 安装说明**：该 IPA 未使用 Apple 开发者证书签名，不能直接安装到真机。需要使用自己的证书和描述文件重签名（例如 Xcode 打开工程配置 Team 后运行，或使用 Sideloadly / AltStore 等工具自签）。未签名 IPA 仅用于验证构建产物与后续分发。
 

@@ -58,6 +58,25 @@ fun exportOffice(format: NoteFormat, title: String, document: OfficeDocument): B
     }
 }
 
+/** Imports .docx/.xlsx/.pptx as well as .csv / .tsv tables into an Excel document. */
+fun importOfficeOrCsv(fileName: String, bytes: ByteArray): ImportedOffice {
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    if (ext == "csv" || ext == "tsv" || ext == "txt" && !bytes.startsWithZipMagic()) {
+        val text = bytes.decodeToString().removePrefix("\uFEFF")
+        val rows = parseCsvText(text).ifEmpty { throw IllegalArgumentException("CSV 文件为空") }
+        val baseTitle = fileName.substringBeforeLast('.').trim().ifEmpty { "导入表格" }
+        val doc = normalizeOfficeDocument(
+            NoteFormat.EXCEL,
+            OfficeDocument(sheets = listOf(SheetData(name = "Sheet1", rows = rows))),
+        )
+        return ImportedOffice(NoteFormat.EXCEL, baseTitle, doc)
+    }
+    return importOffice(fileName, bytes)
+}
+
+private fun ByteArray.startsWithZipMagic(): Boolean =
+    size >= 4 && this[0] == 0x50.toByte() && this[1] == 0x4B.toByte()
+
 fun importOffice(fileName: String, bytes: ByteArray): ImportedOffice {
     val entries = ZipCodec.read(bytes)
     val format = when {
@@ -68,7 +87,7 @@ fun importOffice(fileName: String, bytes: ByteArray): ImportedOffice {
             "docx" -> NoteFormat.WORD
             "xlsx" -> NoteFormat.EXCEL
             "pptx" -> NoteFormat.POWERPOINT
-            else -> throw IllegalArgumentException("仅支持 .docx / .xlsx / .pptx 文件")
+            else -> throw IllegalArgumentException("仅支持 .docx / .xlsx / .pptx / .csv 文件")
         }
     }
     val fallbackTitle = fileName.substringBeforeLast('.').trim().ifEmpty { "导入的文档" }
@@ -191,7 +210,7 @@ private fun appXml(application: String): String = buildString {
     append(XML_HEADER)
     append("<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\" ")
     append("xmlns:vt=\"http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes\">")
-    append("<Application>").append(application).append("</Application><AppVersion>1.2</AppVersion>")
+    append("<Application>").append(application).append("</Application><AppVersion>1.3</AppVersion>")
     append("</Properties>")
 }
 
@@ -283,13 +302,20 @@ private fun docxDocumentXml(document: OfficeDocument): String = buildString {
 }
 
 private fun docxParagraph(block: DocBlock): String {
-    val properties = when (block.style) {
+    val stylePr = when (block.style) {
         ParagraphStyle.NORMAL -> ""
-        ParagraphStyle.HEADING1 -> "<w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr>"
-        ParagraphStyle.HEADING2 -> "<w:pPr><w:pStyle w:val=\"Heading2\"/></w:pPr>"
-        ParagraphStyle.BULLET -> "<w:pPr><w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr>"
-        ParagraphStyle.NUMBERED -> "<w:pPr><w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"2\"/></w:numPr></w:pPr>"
+        ParagraphStyle.HEADING1 -> "<w:pStyle w:val=\"Heading1\"/>"
+        ParagraphStyle.HEADING2 -> "<w:pStyle w:val=\"Heading2\"/>"
+        ParagraphStyle.BULLET -> "<w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>"
+        ParagraphStyle.NUMBERED -> "<w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"2\"/></w:numPr>"
     }
+    val alignPr = when (block.align) {
+        1 -> "<w:jc w:val=\"center\"/>"
+        2 -> "<w:jc w:val=\"right\"/>"
+        else -> ""
+    }
+    val inner = stylePr + alignPr
+    val properties = if (inner.isEmpty()) "" else "<w:pPr>$inner</w:pPr>"
     return "<w:p>$properties${docxRuns(block.text)}</w:p>"
 }
 
@@ -371,8 +397,14 @@ private fun parseDocx(entries: Map<String, ByteArray>, fallbackTitle: String): I
                 }
             }
         }
+        val jc = Regex("<w:jc\\b[^>]*\\bw:val=\"([^\"]+)\"").find(paragraph)?.groupValues?.get(1)?.lowercase()
+        val align = when (jc) {
+            "center" -> 1
+            "right", "end" -> 2
+            else -> 0
+        }
         if (text.isNotBlank() || style != ParagraphStyle.NORMAL) {
-            blocks += DocBlock(style = style, text = text.trim())
+            blocks += DocBlock(style = style, text = text.trim(), align = align)
         }
     }
     val document = normalizeOfficeDocument(NoteFormat.WORD, OfficeDocument(blocks = blocks))
@@ -465,7 +497,7 @@ private fun exportXlsx(title: String, document: OfficeDocument): ByteArray {
         buildString {
             append(XML_HEADER).append("<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"")
             append(NS_R).append("\"><bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\"/></bookViews>")
-            append("<sheets>").append(sheetRefs).append("</sheets></workbook>")
+            append("<sheets>").append(sheetRefs).append("</sheets><calcPr fullCalcOnLoad=\"1\"/></workbook>")
         }.encodeToByteArray(),
     )
     entries += ZipEntry("xl/_rels/workbook.xml.rels", relsXml(relItems).encodeToByteArray())
@@ -491,13 +523,25 @@ private fun xlsxSheetXml(sheet: SheetData): String = buildString {
     val dimension = if (maxRow == 0 || maxCol == 0) "A1" else "A1:${columnName(maxCol - 1)}$maxRow"
     append("<dimension ref=\"").append(dimension).append("\"/>")
     append("<sheetViews><sheetView workbookViewId=\"0\"/></sheetViews><sheetFormatPr defaultRowHeight=\"15\"/><sheetData>")
+    val evaluated = evaluatedSheetValues(sheet)
     sheet.rows.forEachIndexed { rowIndex, row ->
         if (row.any { it.isNotEmpty() }) {
             append("<row r=\"").append(rowIndex + 1).append("\">")
             row.forEachIndexed { colIndex, value ->
                 if (value.isNotEmpty()) {
                     val ref = columnName(colIndex) + (rowIndex + 1)
-                    if (isNumericCell(value)) {
+                    val trimmed = value.trim()
+                    if (trimmed.startsWith("=") && trimmed.length > 1) {
+                        val cached = evaluated.rows.getOrNull(rowIndex)?.getOrNull(colIndex).orEmpty()
+                        val typeAttr = when {
+                            cached.startsWith("#") -> " t=\"e\""
+                            isNumericCell(cached) -> ""
+                            else -> " t=\"str\""
+                        }
+                        append("<c r=\"").append(ref).append("\"").append(typeAttr).append("><f>")
+                            .append(xmlEscape(trimmed.substring(1))).append("</f><v>")
+                            .append(xmlEscape(cached)).append("</v></c>")
+                    } else if (isNumericCell(value)) {
                         append("<c r=\"").append(ref).append("\"><v>").append(value).append("</v></c>")
                     } else {
                         append("<c r=\"").append(ref).append("\" t=\"inlineStr\"><is><t xml:space=\"preserve\">")
@@ -582,7 +626,10 @@ private fun parseSheetXml(xml: String, shared: List<String>): List<List<String>>
             val row = if (ref != null) ref.filter(Char::isDigit).toIntOrNull()?.minus(1) ?: nextRow else nextRow
             nextCol = col + 1
             val type = attr(cellAttr, "t")
-            val value = when (type) {
+            val formula = Regex("<f\\b[^>]*>(.*?)</f>", DotAll).find(inner)?.groupValues?.get(1)
+            val value = if (!formula.isNullOrBlank()) {
+                "=" + xmlUnescape(formula)
+            } else when (type) {
                 "s" -> Regex("<v[^>]*>(.*?)</v>", DotAll).find(inner)?.groupValues?.get(1)?.trim()
                     ?.toIntOrNull()?.let { shared.getOrNull(it) }.orEmpty()
 
@@ -641,7 +688,7 @@ private fun exportPptx(title: String, document: OfficeDocument): ByteArray {
         overrides += "/ppt/slides/slide$number.xml" to CT_SLIDE
         sldIds.append("<p:sldId id=\"").append(256 + index).append("\" r:id=\"").append(relId).append("\"/>")
         presRels += Triple(relId, REL_SLIDE, "slides/slide$number.xml")
-        entries += ZipEntry("ppt/slides/slide$number.xml", pptxSlideXml(slide).encodeToByteArray())
+        entries += ZipEntry("ppt/slides/slide$number.xml", pptxSlideXml(slide, PptxAccentHex[document.accentIndex.coerceIn(0, PptxAccentHex.lastIndex)]).encodeToByteArray())
         entries += ZipEntry(
             "ppt/slides/_rels/slide$number.xml.rels",
             relsXml(listOf(Triple("rId1", REL_LAYOUT, "../slideLayouts/slideLayout1.xml"))).encodeToByteArray(),
@@ -690,41 +737,72 @@ private fun exportPptx(title: String, document: OfficeDocument): ByteArray {
     return ZipCodec.write(entries)
 }
 
-private fun pptxSlideXml(slide: SlideData): String = buildString {
+val PptxAccentHex = listOf("E8832A", "2F6BFF", "2E9E62", "8B5CF6", "E0485A", "D99B26")
+val PptxAccentColors = listOf(
+    androidx.compose.ui.graphics.Color(0xFFE8832A),
+    androidx.compose.ui.graphics.Color(0xFF2F6BFF),
+    androidx.compose.ui.graphics.Color(0xFF2E9E62),
+    androidx.compose.ui.graphics.Color(0xFF8B5CF6),
+    androidx.compose.ui.graphics.Color(0xFFE0485A),
+    androidx.compose.ui.graphics.Color(0xFFD99B26),
+)
+
+private fun pptxSlideXml(slide: SlideData, accentHex: String): String = buildString {
     append(XML_HEADER)
     append("<p:sld xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:r=\"")
     append(NS_R).append("\"><p:cSld><p:spTree>")
     append("<p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>")
-    // Title text box
+    // Top accent bar
+    append("<p:sp><p:nvSpPr><p:cNvPr id=\"4\" name=\"AccentBar\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>")
+    append("<p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"12192000\" cy=\"152400\"/></a:xfrm>")
+    append("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val=\"").append(accentHex).append("\"/></a:solidFill>")
+    append("<a:ln><a:noFill/></a:ln></p:spPr>")
+    append("<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"zh-CN\"/></a:p></p:txBody></p:sp>")
+
+    val layout = slide.layout.coerceIn(0, 2)
+    val titleY = when (layout) { 1 -> "2011680"; 2 -> "1463040"; else -> "548640" }
+    val titleCy = when (layout) { 1 -> "1463040"; 2 -> "914400"; else -> "1097280" }
+    val titleSize = when (layout) { 1 -> "4400"; 2 -> "3800"; else -> "3200" }
+    val titleAlign = if (layout == 0) "" else "<a:pPr algn=\"ctr\"/>"
+    val titleColor = if (layout == 2) "<a:solidFill><a:srgbClr val=\"$accentHex\"/></a:solidFill>" else ""
     append("<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Title\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>")
-    append("<p:spPr><a:xfrm><a:off x=\"731520\" y=\"548640\"/><a:ext cx=\"10698480\" cy=\"1097280\"/></a:xfrm>")
+    append("<p:spPr><a:xfrm><a:off x=\"731520\" y=\"").append(titleY).append("\"/><a:ext cx=\"10698480\" cy=\"").append(titleCy).append("\"/></a:xfrm>")
     append("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>")
     append("<p:txBody><a:bodyPr wrap=\"square\" anchor=\"t\"><a:normAutofit/></a:bodyPr><a:lstStyle/>")
     val titleLines = slide.title.split('\n').ifEmpty { listOf("") }
     if (slide.title.isEmpty()) {
-        append("<a:p><a:endParaRPr lang=\"zh-CN\" sz=\"3200\"/></a:p>")
+        append("<a:p>$titleAlign<a:endParaRPr lang=\"zh-CN\" sz=\"$titleSize\"/></a:p>")
     } else {
         titleLines.forEach { line ->
-            append("<a:p><a:r><a:rPr lang=\"zh-CN\" sz=\"3200\" b=\"1\" dirty=\"0\"/><a:t>")
+            append("<a:p>$titleAlign<a:r><a:rPr lang=\"zh-CN\" sz=\"$titleSize\" b=\"1\" dirty=\"0\">$titleColor</a:rPr><a:t>")
                 .append(xmlEscape(line)).append("</a:t></a:r></a:p>")
         }
     }
     append("</p:txBody></p:sp>")
-    // Body text box
-    append("<p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Content\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>")
-    append("<p:spPr><a:xfrm><a:off x=\"731520\" y=\"1828800\"/><a:ext cx=\"10698480\" cy=\"4206240\"/></a:xfrm>")
-    append("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>")
-    append("<p:txBody><a:bodyPr wrap=\"square\" anchor=\"t\"><a:normAutofit/></a:bodyPr><a:lstStyle/>")
-    val bodyLines = slide.body.split('\n').map { it.trimEnd() }.filter { it.isNotEmpty() }
-    if (bodyLines.isEmpty()) {
-        append("<a:p><a:endParaRPr lang=\"zh-CN\" sz=\"2200\"/></a:p>")
-    } else {
-        bodyLines.forEach { line ->
-            append("<a:p><a:pPr marL=\"342900\" indent=\"-342900\"><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/></a:pPr>")
-            append("<a:r><a:rPr lang=\"zh-CN\" sz=\"2200\" dirty=\"0\"/><a:t>").append(xmlEscape(line)).append("</a:t></a:r></a:p>")
+
+    if (layout != 2 || slide.body.isNotBlank()) {
+        val bodyY = when (layout) { 1 -> "3566160"; else -> "1828800" }
+        append("<p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Content\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>")
+        append("<p:spPr><a:xfrm><a:off x=\"731520\" y=\"").append(bodyY).append("\"/><a:ext cx=\"10698480\" cy=\"4206240\"/></a:xfrm>")
+        append("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>")
+        append("<p:txBody><a:bodyPr wrap=\"square\" anchor=\"t\"><a:normAutofit/></a:bodyPr><a:lstStyle/>")
+        val bodyLines = slide.body.split('\n').map { it.trimEnd() }.filter { it.isNotEmpty() }
+        if (bodyLines.isEmpty()) {
+            append("<a:p><a:endParaRPr lang=\"zh-CN\" sz=\"2200\"/></a:p>")
+        } else {
+            bodyLines.forEach { line ->
+                if (layout == 1) {
+                    append("<a:p><a:pPr algn=\"ctr\"/><a:r><a:rPr lang=\"zh-CN\" sz=\"2200\" dirty=\"0\"/><a:t>")
+                        .append(xmlEscape(line)).append("</a:t></a:r></a:p>")
+                } else {
+                    append("<a:p><a:pPr marL=\"342900\" indent=\"-342900\"><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/></a:pPr>")
+                    append("<a:r><a:rPr lang=\"zh-CN\" sz=\"2200\" dirty=\"0\"/><a:t>").append(xmlEscape(line)).append("</a:t></a:r></a:p>")
+                }
+            }
         }
+        append("</p:txBody></p:sp>")
     }
-    append("</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>")
+    append("</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>")
 }
 
 private fun parsePptx(entries: Map<String, ByteArray>, fallbackTitle: String): ImportedOffice {

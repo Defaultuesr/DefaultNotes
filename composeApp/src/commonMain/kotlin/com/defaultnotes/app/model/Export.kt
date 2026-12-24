@@ -12,32 +12,42 @@ val ExportJson = Json {
     prettyPrint = true
 }
 
-fun noteToMarkdown(note: Note): String = buildString {
+fun noteToMarkdown(
+    note: Note,
+    labelTags: String = "标签：",
+    labelCategory: String = "分类：",
+    labelUpdated: String = "更新于",
+): String = buildString {
     append("# ").append(note.displayTitle).append("\n\n")
     if (note.content.isNotBlank()) {
         append(note.content.trim()).append("\n")
     }
     if (note.tags.isNotEmpty()) {
-        append("\n**标签：** ")
+        append("\n**").append(labelTags).append("** ")
         append(note.tags.joinToString(" ") { "#$it" })
         append("\n")
     }
     append("\n---\n\n")
-    append("分类：").append(note.category)
-    append(" · 更新于 ").append(platformFormatTime(note.updatedAt)).append("\n")
+    append(labelCategory).append(note.category)
+    append(" · ").append(labelUpdated).append(" ").append(platformFormatTime(note.updatedAt)).append("\n")
 }
 
-fun noteToPlainText(note: Note): String = buildString {
+fun noteToPlainText(
+    note: Note,
+    labelCategory: String = "分类：",
+    labelTags: String = "标签：",
+    labelUpdated: String = "更新于",
+): String = buildString {
     append(note.displayTitle).append("\n")
     append("=".repeat(note.displayTitle.length.coerceIn(4, 32))).append("\n\n")
     if (note.content.isNotBlank()) {
         append(note.content.trim()).append("\n\n")
     }
-    append("分类：").append(note.category)
+    append(labelCategory).append(note.category)
     if (note.tags.isNotEmpty()) {
-        append(" · 标签：").append(note.tags.joinToString("、"))
+        append(" · ").append(labelTags).append(note.tags.joinToString("、"))
     }
-    append(" · 更新于 ").append(platformFormatTime(note.updatedAt)).append("\n")
+    append(" · ").append(labelUpdated).append(" ").append(platformFormatTime(note.updatedAt)).append("\n")
 }
 
 fun noteToJson(note: Note): String = ExportJson.encodeToString(note)
@@ -128,12 +138,17 @@ fun noteToHtml(note: Note): String {
                         listType = tag
                     }
                 }
+                val alignCss = when (block.align) {
+                    1 -> " style=\"text-align:center\""
+                    2 -> " style=\"text-align:right\""
+                    else -> ""
+                }
                 when (block.style) {
-                    ParagraphStyle.HEADING1 -> append("<h2>").append(inlineToHtml(block.text)).append("</h2>\n")
-                    ParagraphStyle.HEADING2 -> append("<h3>").append(inlineToHtml(block.text)).append("</h3>\n")
-                    ParagraphStyle.BULLET, ParagraphStyle.NUMBERED -> append("<li>").append(inlineToHtml(block.text)).append("</li>\n")
+                    ParagraphStyle.HEADING1 -> append("<h2$alignCss>").append(inlineToHtml(block.text)).append("</h2>\n")
+                    ParagraphStyle.HEADING2 -> append("<h3$alignCss>").append(inlineToHtml(block.text)).append("</h3>\n")
+                    ParagraphStyle.BULLET, ParagraphStyle.NUMBERED -> append("<li$alignCss>").append(inlineToHtml(block.text)).append("</li>\n")
                     ParagraphStyle.NORMAL -> if (block.text.isNotBlank()) {
-                        append("<p>").append(inlineToHtml(block.text).replace("\n", "<br>\n")).append("</p>\n")
+                        append("<p$alignCss>").append(inlineToHtml(block.text).replace("\n", "<br>\n")).append("</p>\n")
                     }
                 }
             }
@@ -141,7 +156,8 @@ fun noteToHtml(note: Note): String {
         }
 
         office != null && note.format == NoteFormat.EXCEL -> buildString {
-            office.sheets.forEach { sheet ->
+            office.sheets.forEach { rawSheet ->
+                val sheet = evaluatedSheetValues(rawSheet)
                 append("<h2>").append(escapeHtml(sheet.name)).append("</h2>\n<table>\n")
                 sheet.rows.filter { row -> row.any { it.isNotBlank() } }.forEach { row ->
                     append("<tr>")
@@ -158,7 +174,11 @@ fun noteToHtml(note: Note): String {
                 slide.body.lines().filter { it.isNotBlank() }.forEach { line ->
                     append("<li>").append(inlineToHtml(line.trim())).append("</li>\n")
                 }
-                append("</ul></section>\n")
+                append("</ul>\n")
+                if (slide.notes.isNotBlank()) {
+                    append("<p class=\"notes\"><em>").append(escapeHtml(slide.notes.trim())).append("</em></p>\n")
+                }
+                append("</section>\n")
             }
         }
 

@@ -89,6 +89,7 @@ data class AppSettings(
     val fontScale: Int = 1, // 0 = small, 1 = normal, 2 = large
     val defaultFormat: NoteFormat = NoteFormat.MARKDOWN,
     val uiStyle: Int = 0, // 0 = Miuix, 1 = Material 3
+    val language: String = "system", // system / zh-CN / zh-TW / en / ja / ko / es
 )
 
 @Serializable

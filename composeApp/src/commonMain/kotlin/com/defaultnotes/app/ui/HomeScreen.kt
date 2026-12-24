@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,13 +32,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.defaultnotes.app.data.formatRelativeTime
+import com.defaultnotes.app.data.currentTimeMillis
+import com.defaultnotes.app.data.platformFormatTime
+import com.defaultnotes.app.i18n.appStrings
+import com.defaultnotes.app.i18n.categoryLabel
+import com.defaultnotes.app.i18n.localizedRelativeTime
+import com.defaultnotes.app.i18n.noteFormatLabel
+import com.defaultnotes.app.i18n.resolveAppLanguage
+import com.defaultnotes.app.i18n.tr
 import com.defaultnotes.app.model.AppSettings
 import com.defaultnotes.app.model.Note
 import com.defaultnotes.app.model.NoteFormat
+import com.defaultnotes.app.model.NoteTemplate
+import com.defaultnotes.app.model.builtInTemplates
 import com.defaultnotes.app.model.SortModeLabels
 import com.defaultnotes.app.model.TextNoteFormats
 import com.defaultnotes.app.model.officeToPlainText
@@ -52,6 +67,7 @@ fun HomeScreen(
     onOpenNote: (Note) -> Unit,
     onNewNote: () -> Unit,
     onCreateFormat: (NoteFormat) -> Unit,
+    onCreateTemplate: (NoteTemplate) -> Unit = {},
     onImportOffice: (onMessage: (String) -> Unit) -> Unit,
     onOpenSettings: () -> Unit,
     onRestore: (Note) -> Unit,
@@ -63,6 +79,8 @@ fun HomeScreen(
     val styles = appTextStyles()
     val snackbarHostState = rememberAppSnackbarHostState()
     val scope = rememberCoroutineScope()
+    val strings = appStrings()
+    val langCode = resolveAppLanguage(settings)
 
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var queryText by rememberSaveable { mutableStateOf("") }
@@ -73,6 +91,8 @@ fun HomeScreen(
     var showClearTrashDialog by remember { mutableStateOf(false) }
     var showSortDialog by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showTemplateDialog by remember { mutableStateOf(false) }
+    var formatFilter by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(selectedTab) {
         if (selectedTab == 2) {
@@ -97,10 +117,18 @@ fun HomeScreen(
         2 -> trashNotes
         else -> activeNotes
     }
+    val formatFilteredNotes = when {
+        selectedTab == 2 || formatFilter == 0 -> sourceNotes
+        formatFilter == 1 -> sourceNotes.filter { !it.format.isOffice }
+        formatFilter == 2 -> sourceNotes.filter { it.format == NoteFormat.WORD }
+        formatFilter == 3 -> sourceNotes.filter { it.format == NoteFormat.EXCEL }
+        formatFilter == 4 -> sourceNotes.filter { it.format == NoteFormat.POWERPOINT }
+        else -> sourceNotes
+    }
     val tagFilteredNotes = if (selectedTag != null && selectedTab != 2) {
-        sourceNotes.filter { selectedTag in it.tags }
+        formatFilteredNotes.filter { selectedTag in it.tags }
     } else {
-        sourceNotes
+        formatFilteredNotes
     }
     val filteredNotes = if (selectedTab != 2 && query.isNotEmpty()) {
         tagFilteredNotes.filter { note ->
@@ -109,7 +137,7 @@ fun HomeScreen(
             } else {
                 note.content
             }
-            note.displayTitle.contains(query, ignoreCase = true) ||
+            note.title.ifBlank { strings.untitledNote }.contains(query, ignoreCase = true) ||
                 searchable.contains(query, ignoreCase = true) ||
                 note.category.contains(query, ignoreCase = true) ||
                 note.tags.any { it.contains(query, ignoreCase = true) }
@@ -129,16 +157,16 @@ fun HomeScreen(
     }
 
     val pageTitle = when (selectedTab) {
-        1 -> "收藏"
-        2 -> "回收站"
+        1 -> strings.favoritesTitle
+        2 -> strings.trashTitle
         else -> "DefaultNotes"
     }
     val subtitle = when {
-        selectedTab == 2 -> "${trashNotes.size} 篇已删除的笔记"
-        query.isNotEmpty() -> "找到 ${filteredNotes.size} 篇笔记"
-        selectedTag != null -> "#$selectedTag · ${filteredNotes.size} 篇笔记"
-        selectedTab == 1 -> "${favoriteCount} 篇重要的笔记"
-        else -> "${activeNotes.size} 篇笔记 · 支持 Word / Excel / PPT"
+        selectedTab == 2 -> tr(strings.trashCountSummary, trashNotes.size)
+        query.isNotEmpty() -> tr(strings.searchResultSummary, filteredNotes.size)
+        selectedTag != null -> tr(strings.tagFilterSummary, selectedTag!!, filteredNotes.size)
+        selectedTab == 1 -> tr(strings.favoriteCountSummary, favoriteCount)
+        else -> tr(strings.homeSubtitle, activeNotes.size)
     }
 
     fun showMessage(message: String) {
@@ -162,20 +190,20 @@ fun HomeScreen(
                         ) {
                             AppIcon(
                                 imageVector = if (searchActive) AppIcons.Close else AppIcons.Search,
-                                contentDescription = if (searchActive) "关闭搜索" else "搜索",
+                                contentDescription = if (searchActive) strings.closeSearch else strings.search,
                             )
                         }
                         AppIconButton(onClick = { showSortDialog = true }) {
-                            AppIcon(imageVector = AppIcons.Sort, contentDescription = "排序")
+                            AppIcon(imageVector = AppIcons.Sort, contentDescription = strings.sort)
                         }
                     }
                     if (selectedTab == 2 && trashNotes.isNotEmpty()) {
                         AppIconButton(onClick = { showClearTrashDialog = true }) {
-                            AppIcon(imageVector = AppIcons.Delete, contentDescription = "清空回收站")
+                            AppIcon(imageVector = AppIcons.Delete, contentDescription = strings.clearTrash)
                         }
                     }
                     AppIconButton(onClick = onOpenSettings) {
-                        AppIcon(imageVector = AppIcons.Settings, contentDescription = "设置")
+                        AppIcon(imageVector = AppIcons.Settings, contentDescription = strings.settings)
                     }
                 },
             )
@@ -186,20 +214,20 @@ fun HomeScreen(
                     selected = selectedTab == 0,
                     onClick = { onTabSelected(0) },
                     icon = if (selectedTab == 0) AppIcons.NotesFill else AppIcons.Notes,
-                    label = "笔记",
+                    label = strings.navNotes,
                 )
                 AppNavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { onTabSelected(1) },
                     icon = if (selectedTab == 1) AppIcons.FavoriteFill else AppIcons.Favorite,
-                    label = "收藏",
+                    label = strings.navFavorites,
                     badgeCount = favoriteCount,
                 )
                 AppNavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { onTabSelected(2) },
                     icon = AppIcons.Delete,
-                    label = "回收站",
+                    label = strings.navTrash,
                     badgeCount = trashNotes.size,
                 )
             }
@@ -219,7 +247,7 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         AppText(
-                            text = "新建",
+                            text = strings.newLabel,
                             style = styles.button,
                             color = if (isMaterialUi()) palette.onPrimaryContainer else palette.onPrimary,
                         )
@@ -245,7 +273,7 @@ fun HomeScreen(
                         value = queryText,
                         onValueChange = { queryText = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = "搜索标题、正文、分类或标签",
+                        label = strings.searchFieldLabel,
                         singleLine = true,
                         leadingIcon = {
                             AppIcon(
@@ -261,6 +289,27 @@ fun HomeScreen(
                 }
             }
 
+            if (selectedTab != 2) {
+                item(key = "format-filter") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val formatOptions = listOf(strings.all, strings.filterText, "Word", "Excel", "PPT")
+                        formatOptions.forEachIndexed { index, label ->
+                            TagChip(
+                                label = label,
+                                selected = formatFilter == index,
+                                onClick = { formatFilter = index },
+                            )
+                        }
+                    }
+                }
+            }
+
             if (selectedTab != 2 && allTags.isNotEmpty()) {
                 item(key = "tag-filter") {
                     Row(
@@ -271,7 +320,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         TagChip(
-                            label = "全部",
+                            label = strings.all,
                             selected = selectedTag == null,
                             onClick = { selectedTag = null },
                         )
@@ -291,32 +340,35 @@ fun HomeScreen(
                     EmptyState(
                         tab = selectedTab,
                         hasQuery = query.isNotEmpty(),
-                        hasTagFilter = selectedTag != null && selectedTab != 2,
+                        hasTagFilter = (selectedTag != null && selectedTab != 2) || (formatFilter != 0 && selectedTab != 2),
                         onNewNote = { showCreateDialog = true },
                         onClearSearch = {
                             queryText = ""
                             searchActive = false
                         },
-                        onClearTag = { selectedTag = null },
+                        onClearTag = {
+                            selectedTag = null
+                            formatFilter = 0
+                        },
                     )
                 }
             } else {
                 if (pinnedNotes.isNotEmpty()) {
                     item(key = "pinned-header") {
                         AppSectionTitle(
-                            text = if (selectedTab == 1) "置顶收藏" else "置顶",
+                            text = if (selectedTab == 1) strings.pinnedFavorites else strings.pinned,
                             modifier = Modifier.padding(top = 6.dp),
                         )
                     }
                     items(items = pinnedNotes, key = { "pinned-${it.id}" }) { note ->
-                        NoteCard(note = note, onClick = { onOpenNote(note) })
+                        NoteCard(note = note, onClick = { onOpenNote(note) }, highlightQuery = query, strings = strings)
                     }
                 }
                 if (regularNotes.isNotEmpty()) {
                     if (pinnedNotes.isNotEmpty()) {
                         item(key = "regular-header") {
                             AppSectionTitle(
-                                text = if (selectedTab == 2) "已删除" else "笔记",
+                                text = if (selectedTab == 2) strings.deletedSection else strings.notesSection,
                                 modifier = Modifier.padding(top = 6.dp),
                             )
                         }
@@ -328,12 +380,14 @@ fun HomeScreen(
                                 onClick = null,
                                 onRestore = {
                                     onRestore(note)
-                                    showMessage("已恢复「${note.displayTitle}」")
+                                    showMessage(tr(strings.restoredMessage, localizedTitle(note, strings)))
                                 },
                                 onDelete = { pendingDelete = note },
+                                highlightQuery = "",
+                                strings = strings,
                             )
                         } else {
-                            NoteCard(note = note, onClick = { onOpenNote(note) })
+                            NoteCard(note = note, onClick = { onOpenNote(note) }, highlightQuery = query, strings = strings)
                         }
                     }
                 }
@@ -342,8 +396,8 @@ fun HomeScreen(
 
         AppDialog(
             show = showCreateDialog,
-            title = "新建或导入",
-            summary = "选择笔记格式或本地 Office 文档。",
+            title = strings.createDialogTitle,
+            summary = strings.createDialogSummary,
             onDismissRequest = { showCreateDialog = false },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
@@ -356,14 +410,14 @@ fun HomeScreen(
                         primary = format == settings.defaultFormat,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        AppText(text = format.label + if (format.extension == "md") "（.md）" else "（.txt）")
+                        AppText(text = noteFormatLabel(format.label, strings) + if (format.extension == "md") "（.md）" else "（.txt）")
                     }
                 }
                 Spacer(Modifier.height(2.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OfficeCreateCard(
                         title = "Word",
-                        subtitle = ".docx 文档",
+                        subtitle = ".docx",
                         modifier = Modifier.weight(1f),
                         onClick = {
                             showCreateDialog = false
@@ -372,7 +426,7 @@ fun HomeScreen(
                     )
                     OfficeCreateCard(
                         title = "Excel",
-                        subtitle = ".xlsx 表格",
+                        subtitle = ".xlsx",
                         modifier = Modifier.weight(1f),
                         onClick = {
                             showCreateDialog = false
@@ -381,7 +435,7 @@ fun HomeScreen(
                     )
                     OfficeCreateCard(
                         title = "PPT",
-                        subtitle = ".pptx 演示",
+                        subtitle = ".pptx",
                         modifier = Modifier.weight(1f),
                         onClick = {
                             showCreateDialog = false
@@ -392,21 +446,77 @@ fun HomeScreen(
                 AppButton(
                     onClick = {
                         showCreateDialog = false
+                        showTemplateDialog = true
+                    },
+                    primary = true,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    AppText(strings.fromTemplateBtn)
+                }
+                AppButton(
+                    onClick = {
+                        showCreateDialog = false
                         onImportOffice { message -> showMessage(message) }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     AppIcon(AppIcons.Import, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    AppText("导入本机 Office 文件（.docx / .xlsx / .pptx）")
+                    AppText(strings.importLocalOfficeBtn, style = styles.footnote1)
+                }
+            }
+        }
+
+        AppDialog(
+            show = showTemplateDialog,
+            title = strings.templatesTitle,
+            summary = strings.templatesSummary,
+            onDismissRequest = { showTemplateDialog = false },
+        ) {
+            val templates = remember(langCode) { builtInTemplates(langCode) }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                templates.forEach { template ->
+                    AppCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            showTemplateDialog = false
+                            onCreateTemplate(template)
+                        },
+                        cornerRadius = 16.dp,
+                        contentPadding = PaddingValues(12.dp),
+                        colors = appCardColors(color = palette.surfaceVariant),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                AppText(text = template.title, style = styles.title4, color = palette.onSurface)
+                                Spacer(Modifier.height(2.dp))
+                                AppText(text = template.subtitle, style = styles.footnote2, color = palette.onSurfaceVariant)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(palette.primary.copy(alpha = 0.15f))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            ) {
+                                AppText(text = template.format.shortLabel, style = styles.footnote2, color = palette.primary)
+                            }
+                        }
+                    }
                 }
             }
         }
 
         AppDialog(
             show = pendingDelete != null,
-            title = "彻底删除？",
-            summary = "「${pendingDelete?.displayTitle.orEmpty()}」将被永久删除，无法恢复。",
+            title = strings.deleteForeverDialogTitle,
+            summary = tr(strings.deleteForeverDialogSummary, pendingDelete?.let { localizedTitle(it, strings) }.orEmpty()),
             onDismissRequest = { pendingDelete = null },
         ) {
             Row(
@@ -414,7 +524,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AppTextButton(
-                    text = "取消",
+                    text = strings.cancel,
                     onClick = { pendingDelete = null },
                     modifier = Modifier.weight(1f),
                 )
@@ -422,22 +532,22 @@ fun HomeScreen(
                     onClick = {
                         pendingDelete?.let {
                             onDeletePermanently(it)
-                            showMessage("已彻底删除")
+                            showMessage(strings.deletedForeverMessage)
                         }
                         pendingDelete = null
                     },
                     primary = true,
                     modifier = Modifier.weight(1f),
                 ) {
-                    AppText("彻底删除")
+                    AppText(strings.deleteForever)
                 }
             }
         }
 
         AppDialog(
             show = showClearTrashDialog,
-            title = "清空回收站？",
-            summary = "回收站中的 ${trashNotes.size} 篇笔记将被彻底删除，且无法恢复。",
+            title = strings.clearTrash,
+            summary = tr(strings.clearTrashDialogSummary, trashNotes.size),
             onDismissRequest = { showClearTrashDialog = false },
         ) {
             Row(
@@ -445,7 +555,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AppTextButton(
-                    text = "取消",
+                    text = strings.cancel,
                     onClick = { showClearTrashDialog = false },
                     modifier = Modifier.weight(1f),
                 )
@@ -453,27 +563,27 @@ fun HomeScreen(
                     onClick = {
                         onEmptyTrash()
                         showClearTrashDialog = false
-                        showMessage("回收站已清空")
+                        showMessage(strings.trashClearedMessage)
                     },
                     primary = true,
                     modifier = Modifier.weight(1f),
                 ) {
-                    AppText("清空")
+                    AppText(strings.clear)
                 }
             }
         }
 
         AppDialog(
             show = showSortDialog,
-            title = "排序方式",
-            summary = "置顶笔记始终显示在最前面。",
+            title = strings.sortDialogTitle,
+            summary = strings.sortDialogSummary,
             onDismissRequest = { showSortDialog = false },
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SortModeLabels.forEachIndexed { index, label ->
+                strings.sortLabels.forEachIndexed { index, label ->
                     AppButton(
                         onClick = {
                             onSortModeChange(index)
@@ -524,12 +634,14 @@ private fun NoteCard(
     onClick: (() -> Unit)?,
     onRestore: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    highlightQuery: String = "",
+    strings: com.defaultnotes.app.i18n.AppStrings,
 ) {
     val paper = rememberResolvedPaper(note.colorIndex)
     val styles = appTextStyles()
     val formatBadge = when {
         note.format.isOffice -> note.format.shortLabel
-        note.format == NoteFormat.CHECKLIST && note.checklistTotal > 0 -> "待办 ${note.checklistDone}/${note.checklistTotal}"
+        note.format == NoteFormat.CHECKLIST && note.checklistTotal > 0 -> tr(strings.checklistBadge, note.checklistDone, note.checklistTotal)
         else -> note.format.shortLabel
     }
     AppCard(
@@ -545,14 +657,14 @@ private fun NoteCard(
                     if (note.isPinned && !note.isDeleted) {
                         AppIcon(
                             imageVector = AppIcons.Pin,
-                            contentDescription = "已置顶",
+                            contentDescription = strings.pinnedDesc,
                             tint = paper.accent,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(6.dp))
                     }
                     AppText(
-                        text = note.displayTitle,
+                        text = highlightedText(localizedTitle(note, strings), highlightQuery, paper.accent),
                         style = styles.title3,
                         color = paper.content,
                         maxLines = 2,
@@ -561,7 +673,7 @@ private fun NoteCard(
                 }
                 Spacer(Modifier.height(8.dp))
                 AppText(
-                    text = note.preview,
+                    text = highlightedText(localizedPreview(note, strings), highlightQuery, paper.accent),
                     style = styles.body2,
                     color = paper.secondary,
                     maxLines = 3,
@@ -583,7 +695,7 @@ private fun NoteCard(
                 Spacer(Modifier.width(10.dp))
                 AppIcon(
                     imageVector = AppIcons.FavoriteFill,
-                    contentDescription = "已收藏",
+                    contentDescription = strings.favoriteDesc,
                     tint = paper.accent,
                     modifier = Modifier
                         .padding(top = 2.dp)
@@ -603,7 +715,7 @@ private fun NoteCard(
                     .background(paper.accent.copy(alpha = 0.15f))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
-                AppText(text = note.category, style = styles.footnote2, color = paper.accent)
+                AppText(text = categoryLabel(note.category, strings), style = styles.footnote2, color = paper.accent)
             }
             Spacer(Modifier.width(8.dp))
             Box(
@@ -620,11 +732,11 @@ private fun NoteCard(
             }
             Spacer(Modifier.width(10.dp))
             AppText(
-                text = if (note.isDeleted) {
-                    "删除于 ${formatRelativeTime(note.deletedAt ?: note.updatedAt)}"
-                } else {
-                    "编辑于 ${formatRelativeTime(note.updatedAt)}"
-                },
+                text = {
+                    val ts = note.deletedAt ?: note.updatedAt
+                    val rel = localizedRelativeTime(currentTimeMillis() - ts, platformFormatTime(ts), strings)
+                    if (note.isDeleted) tr(strings.deletedAtPrefix, rel) else tr(strings.updatedAtPrefix, rel)
+                }(),
                 style = styles.footnote2,
                 color = paper.secondary,
                 modifier = Modifier.weight(1f),
@@ -654,7 +766,7 @@ private fun NoteCard(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(vertical = 9.dp),
                 ) {
-                    AppText("恢复", style = styles.button)
+                    AppText(strings.restore, style = styles.button)
                 }
                 AppButton(
                     onClick = onDelete,
@@ -662,7 +774,7 @@ private fun NoteCard(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(vertical = 9.dp),
                 ) {
-                    AppText("彻底删除", style = styles.button)
+                    AppText(strings.deleteForever, style = styles.button)
                 }
             }
         }
@@ -680,33 +792,34 @@ private fun EmptyState(
 ) {
     val palette = appColors()
     val styles = appTextStyles()
+    val strings = appStrings()
     val title: String
     val message: String
     val icon: androidx.compose.ui.graphics.vector.ImageVector
     when {
         hasQuery -> {
-            title = "没有找到相关笔记"
-            message = "换一个关键词试试，或清空搜索条件。"
+            title = strings.emptyNoResultsTitle
+            message = strings.emptyNoResultsMsg
             icon = AppIcons.Search
         }
         hasTagFilter -> {
-            title = "该标签下暂无笔记"
-            message = "试试其他标签，或清除标签筛选查看全部笔记。"
+            title = strings.emptyTagTitle
+            message = strings.emptyTagMsg
             icon = AppIcons.Tags
         }
         tab == 1 -> {
-            title = "还没有收藏"
-            message = "编辑笔记时点亮星标，重要的内容会出现在这里。"
+            title = strings.emptyFavTitle
+            message = strings.emptyFavMsg
             icon = AppIcons.Favorite
         }
         tab == 2 -> {
-            title = "回收站是空的"
-            message = "删除的笔记会暂时保存在这里，直到你手动清空。"
+            title = strings.emptyTrashTitle
+            message = strings.emptyTrashMsg
             icon = AppIcons.Delete
         }
         else -> {
-            title = "开始记录第一件事"
-            message = "灵感、待办、Word 文档、Excel 表格与 PPT 演示，都可以安静地保存在本机。"
+            title = strings.emptyDefaultTitle
+            message = strings.emptyDefaultMsg
             icon = AppIcons.NotesFill
         }
     }
@@ -732,9 +845,40 @@ private fun EmptyState(
         AppText(text = message, style = styles.body2, color = palette.onSurfaceVariant, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
         when {
-            hasQuery -> AppButton(onClick = onClearSearch, primary = true) { AppText("清空搜索") }
-            hasTagFilter -> AppButton(onClick = onClearTag, primary = true) { AppText("清除标签筛选") }
-            tab == 0 -> AppButton(onClick = onNewNote, primary = true) { AppText("新建第一篇内容") }
+            hasQuery -> AppButton(onClick = onClearSearch, primary = true) { AppText(strings.clearSearchBtn) }
+            hasTagFilter -> AppButton(onClick = onClearTag, primary = true) { AppText(strings.clearTagFilterBtn) }
+            tab == 0 -> AppButton(onClick = onNewNote, primary = true) { AppText(strings.newFirstItemBtn) }
+        }
+    }
+}
+
+
+private fun localizedTitle(note: Note, strings: com.defaultnotes.app.i18n.AppStrings): String =
+    note.title.trim().ifEmpty { strings.untitledNote }
+
+private fun localizedPreview(note: Note, strings: com.defaultnotes.app.i18n.AppStrings): String {
+    val raw = note.preview
+    return if (raw == "暂无正文，点击继续书写" || raw == "空白文档，点击开始编辑") strings.emptyPreview else raw
+}
+
+private fun highlightedText(text: String, query: String, accent: androidx.compose.ui.graphics.Color): AnnotatedString {
+    if (query.isBlank() || text.isEmpty()) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text)
+        var start = 0
+        while (start <= text.length - query.length) {
+            val idx = text.indexOf(query, startIndex = start, ignoreCase = true)
+            if (idx < 0) break
+            addStyle(
+                SpanStyle(
+                    fontWeight = FontWeight.Bold,
+                    color = accent,
+                    background = accent.copy(alpha = 0.18f),
+                ),
+                idx,
+                idx + query.length,
+            )
+            start = idx + query.length
         }
     }
 }

@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +47,12 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.defaultnotes.app.data.PlatformActions
+import com.defaultnotes.app.i18n.appStrings
+import com.defaultnotes.app.i18n.categoryLabel
+import com.defaultnotes.app.i18n.paragraphStyleLabel
+import com.defaultnotes.app.i18n.tr
+import com.defaultnotes.app.model.PptxAccentColors
+import com.defaultnotes.app.model.evaluateCellValue
 import com.defaultnotes.app.data.currentTimeMillis
 import com.defaultnotes.app.data.newId
 import com.defaultnotes.app.data.platformFormatTime
@@ -81,6 +89,7 @@ fun OfficeEditorScreen(
 ) {
     val palette = appColors()
     val styles = appTextStyles()
+    val strings = appStrings()
     val noteId = rememberSaveable { existing?.id ?: newId() }
     val createdAt = rememberSaveable { existing?.createdAt ?: currentTimeMillis() }
 
@@ -109,9 +118,9 @@ fun OfficeEditorScreen(
     val scale = fontScaleFactor(fontScale)
     val paper = rememberResolvedPaper(colorIndex)
     val titleHint = when (format) {
-        NoteFormat.WORD -> "Word 文档标题"
-        NoteFormat.EXCEL -> "工作簿名称"
-        else -> "演示文稿标题"
+        NoteFormat.WORD -> strings.titleHintWord
+        NoteFormat.EXCEL -> strings.titleHintExcel
+        else -> strings.titleHintPpt
     }
 
     fun updateOffice(next: OfficeDocument) {
@@ -131,9 +140,9 @@ fun OfficeEditorScreen(
         return Note(
             id = noteId,
             title = title.trim().ifEmpty { when (format) {
-                NoteFormat.WORD -> "未命名 Word 文档"
-                NoteFormat.EXCEL -> "未命名工作簿"
-                else -> "未命名演示文稿"
+                NoteFormat.WORD -> strings.untitledWord
+                NoteFormat.EXCEL -> strings.untitledExcel
+                else -> strings.untitledPpt
             } },
             content = plain.trim(),
             createdAt = createdAt,
@@ -163,7 +172,7 @@ fun OfficeEditorScreen(
             exportOffice(format, n.title, office),
             format.mimeType,
         )
-        notice = error ?: "已打开系统分享，可发送或用 Office 应用打开"
+        notice = error ?: strings.shareOpenedMsg
     }
 
     LaunchedEffect(title, office, isFavorite, isPinned, colorIndex, category, tags) {
@@ -184,38 +193,38 @@ fun OfficeEditorScreen(
         topBar = {
             AppSmallTopBar(
                 title = when (format) {
-                    NoteFormat.WORD -> if (existing == null) "新建 Word" else "编辑 Word"
-                    NoteFormat.EXCEL -> if (existing == null) "新建 Excel" else "编辑 Excel"
-                    else -> if (existing == null) "新建 PPT" else "编辑 PPT"
+                    NoteFormat.WORD -> if (existing == null) "Word · ${strings.newLabel}" else "Word"
+                    NoteFormat.EXCEL -> if (existing == null) "Excel · ${strings.newLabel}" else "Excel"
+                    else -> if (existing == null) "PPT · ${strings.newLabel}" else "PPT"
                 },
                 navigationIcon = {
                     AppIconButton(onClick = { finish() }) {
-                        AppIcon(AppIcons.Back, contentDescription = "返回")
+                        AppIcon(AppIcons.Back, contentDescription = strings.back)
                     }
                 },
                 actions = {
                     AppIconButton(onClick = { preview = !preview }) {
                         AppIcon(
                             AppIcons.Preview,
-                            contentDescription = if (preview) "返回编辑" else "预览排版",
+                            contentDescription = if (preview) strings.backToEdit else strings.previewLayoutDesc,
                             tint = if (preview) palette.primary else palette.onSurface,
                         )
                     }
                     AppIconButton(onClick = { shareNative() }) {
-                        AppIcon(AppIcons.Export, contentDescription = "导出原生文件")
+                        AppIcon(AppIcons.Export, contentDescription = strings.exportNativeDesc)
                     }
                     AppIconButton(onClick = { isFavorite = !isFavorite }) {
                         AppIcon(
                             if (isFavorite) AppIcons.FavoriteFill else AppIcons.Favorite,
-                            contentDescription = if (isFavorite) "取消收藏" else "收藏",
+                            contentDescription = if (isFavorite) strings.unfavorite else strings.favorite,
                             tint = if (isFavorite) palette.primary else palette.onSurface,
                         )
                     }
                     if (existing == null) {
-                        AppTextButton(text = "完成", onClick = { finish() })
+                        AppTextButton(text = strings.done, onClick = { finish() })
                     } else {
                         AppIconButton(onClick = { showMoreDialog = true }) {
-                            AppIcon(AppIcons.More, contentDescription = "更多操作")
+                            AppIcon(AppIcons.More, contentDescription = strings.moreActions)
                         }
                     }
                 },
@@ -244,9 +253,9 @@ fun OfficeEditorScreen(
             )
 
             Spacer(Modifier.height(10.dp))
-            MetaChipsRow(label = "分类") {
+            MetaChipsRow(label = strings.categoryLabel) {
                 NoteCategories.forEach { item ->
-                    OfficeChip(label = item, selected = category == item, onClick = { category = item })
+                    OfficeChip(label = categoryLabel(item, strings), selected = category == item, onClick = { category = item })
                 }
             }
 
@@ -258,7 +267,7 @@ fun OfficeEditorScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                AppText(text = "标签", style = styles.footnote1, color = palette.onSurfaceVariant, modifier = Modifier.width(34.dp))
+                AppText(text = strings.tagsLabel, style = styles.footnote1, color = palette.onSurfaceVariant, modifier = Modifier.widthIn(min = 34.dp))
                 tags.forEach { tag ->
                     Row(
                         modifier = Modifier
@@ -287,13 +296,13 @@ fun OfficeEditorScreen(
                     },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
-                    AppText(text = "+ 标签", style = styles.footnote1)
+                    AppText(text = strings.tagsShort, style = styles.footnote1)
                 }
             }
 
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AppText(text = "纸张", style = styles.footnote1, color = palette.onSurfaceVariant, modifier = Modifier.width(34.dp))
+                AppText(text = strings.paperLabel, style = styles.footnote1, color = palette.onSurfaceVariant, modifier = Modifier.widthIn(min = 34.dp))
                 NotePapers.forEachIndexed { index, _ ->
                     val itemPaper = rememberResolvedPaper(index)
                     val selected = index == colorIndex
@@ -324,7 +333,7 @@ fun OfficeEditorScreen(
                 Spacer(Modifier.weight(1f))
                 if (showCharCount) {
                     AppText(
-                        text = "${officeToPlainText(format, office).count { !it.isWhitespace() }} 字",
+                        text = tr(strings.charCountSuffix, officeToPlainText(format, office).count { !it.isWhitespace() }),
                         style = styles.footnote2,
                         color = palette.onSurfaceVariant,
                     )
@@ -352,7 +361,6 @@ fun OfficeEditorScreen(
                     office = office,
                     onChange = ::updateOffice,
                     preview = preview,
-                    accent = palette.primary,
                     scale = scale,
                 )
             }
@@ -360,8 +368,8 @@ fun OfficeEditorScreen(
             Spacer(Modifier.height(20.dp))
             AppText(
                 text = notice ?: when {
-                    savedAt > 0 -> "已自动保存 · ${platformFormatTime(savedAt)} · 仅保存在本机"
-                    else -> "内容自动保存在本机；点击顶部导出图标可生成 .${format.extension} 原生文件。"
+                    savedAt > 0 -> tr(strings.officeAutoSaved, platformFormatTime(savedAt))
+                    else -> tr(strings.officeAutosaveHint, format.extension)
                 },
                 style = styles.footnote2,
                 color = if (notice != null) palette.primary else palette.onSurfaceVariant,
@@ -373,13 +381,13 @@ fun OfficeEditorScreen(
 
         AppDialog(
             show = showDeleteDialog,
-            title = "移到回收站？",
-            summary = "「${existing?.displayTitle.orEmpty()}」会移到回收站，可随时恢复。",
+            title = strings.trashDialogTitle,
+            summary = tr(strings.trashDialogSummary, existing?.title?.trim().takeUnless { it.isNullOrEmpty() } ?: strings.untitledNote),
             onDismissRequest = { showDeleteDialog = false },
         ) {
             DialogButtons(
-                cancelText = "取消",
-                confirmText = "移到回收站",
+                cancelText = strings.cancel,
+                confirmText = strings.moveToTrash,
                 onCancel = { showDeleteDialog = false },
                 onConfirm = {
                     showDeleteDialog = false
@@ -391,7 +399,7 @@ fun OfficeEditorScreen(
 
         AppDialog(
             show = showMoreDialog,
-            title = "更多操作",
+            title = strings.moreActions,
             summary = existing?.displayTitle,
             onDismissRequest = { showMoreDialog = false },
         ) {
@@ -402,7 +410,7 @@ fun OfficeEditorScreen(
                         showExportDialog = true
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) { AppText("导出与分享") }
+                ) { AppText(strings.exportAndShare) }
                 AppButton(
                     onClick = {
                         showMoreDialog = false
@@ -410,7 +418,7 @@ fun OfficeEditorScreen(
                         onBack()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) { AppText("另存为副本") }
+                ) { AppText(strings.saveAsCopy) }
                 AppButton(
                     onClick = {
                         showMoreDialog = false
@@ -418,14 +426,14 @@ fun OfficeEditorScreen(
                     },
                     danger = true,
                     modifier = Modifier.fillMaxWidth(),
-                ) { AppText("移到回收站") }
+                ) { AppText(strings.moveToTrash) }
             }
         }
 
         AppDialog(
             show = showTagDialog,
-            title = "添加标签",
-            summary = "最多添加 8 个标签。",
+            title = strings.addTagTitle,
+            summary = strings.maxTagsShortSummary,
             onDismissRequest = { showTagDialog = false },
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -433,20 +441,20 @@ fun OfficeEditorScreen(
                     value = tagInput,
                     onValueChange = { tagInput = it.take(16) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = "标签名称",
+                    label = strings.tagNameLabel,
                     singleLine = true,
                 )
                 Spacer(Modifier.height(14.dp))
                 DialogButtons(
-                    cancelText = "取消",
-                    confirmText = "添加",
+                    cancelText = strings.cancel,
+                    confirmText = strings.add,
                     onCancel = { showTagDialog = false },
                     onConfirm = {
                         val tag = tagInput.trim().trimStart('#').trim().take(16)
                         when {
                             tag.isEmpty() -> Unit
-                            tags.size >= 8 -> notice = "最多添加 8 个标签"
-                            tag in tags -> notice = "标签「$tag」已存在"
+                            tags.size >= 8 -> notice = strings.maxTagsMsg
+                            tag in tags -> notice = tr(strings.tagExistsMsg, tag)
                             else -> tags = tags + tag
                         }
                         tagInput = ""
@@ -477,7 +485,7 @@ private fun MetaChipsRow(label: String, content: @Composable () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        AppText(text = label, style = appTextStyles().footnote1, color = palette.onSurfaceVariant, modifier = Modifier.width(34.dp))
+        AppText(text = label, style = appTextStyles().footnote1, color = palette.onSurfaceVariant, modifier = Modifier.widthIn(min = 34.dp))
         content()
     }
 }
@@ -524,6 +532,7 @@ private fun WordWorkspace(
 ) {
     val palette = appColors()
     val styles = appTextStyles()
+    val strings = appStrings()
     var stylePickerFor by remember { mutableStateOf<Int?>(null) }
 
     AppButton(
@@ -534,7 +543,7 @@ private fun WordWorkspace(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(vertical = 10.dp),
     ) {
-        AppText("+ 添加段落（当前共 ${office.blocks.size} 段）")
+        AppText(tr(strings.addParagraphBtn, office.blocks.size))
     }
     Spacer(Modifier.height(10.dp))
 
@@ -547,26 +556,34 @@ private fun WordWorkspace(
             colors = appCardColors(color = paper.background, contentColor = paper.content),
         ) {
             office.blocks.forEachIndexed { index, block ->
+                val align = when (block.align) {
+                    1 -> TextAlign.Center
+                    2 -> TextAlign.Right
+                    else -> TextAlign.Left
+                }
                 when (block.style) {
                     ParagraphStyle.HEADING1 -> AppText(
-                        text = block.text.ifEmpty { "标题" },
+                        text = block.text.ifEmpty { strings.headingPlaceholder },
                         style = TextStyle(fontSize = (24 * scale).sp, fontWeight = FontWeight.Bold, lineHeight = (32 * scale).sp),
                         color = paper.content,
-                        modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                        textAlign = align,
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
                     )
 
                     ParagraphStyle.HEADING2 -> AppText(
-                        text = block.text.ifEmpty { "小标题" },
+                        text = block.text.ifEmpty { strings.subheadingPlaceholder },
                         style = TextStyle(fontSize = (20 * scale).sp, fontWeight = FontWeight.Bold, lineHeight = (28 * scale).sp),
                         color = paper.content,
-                        modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
+                        textAlign = align,
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
                     )
 
                     ParagraphStyle.BULLET -> AppText(
                         text = "•  ${block.text}",
                         style = TextStyle(fontSize = (16 * scale).sp, lineHeight = (26 * scale).sp),
                         color = paper.content,
-                        modifier = Modifier.padding(start = 10.dp, top = 3.dp, bottom = 3.dp),
+                        textAlign = align,
+                        modifier = Modifier.fillMaxWidth().padding(start = 10.dp, top = 3.dp, bottom = 3.dp),
                     )
 
                     ParagraphStyle.NUMBERED -> {
@@ -578,7 +595,8 @@ private fun WordWorkspace(
                             text = "$number.  ${block.text}",
                             style = TextStyle(fontSize = (16 * scale).sp, lineHeight = (26 * scale).sp),
                             color = paper.content,
-                            modifier = Modifier.padding(start = 10.dp, top = 3.dp, bottom = 3.dp),
+                            textAlign = align,
+                            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, top = 3.dp, bottom = 3.dp),
                         )
                     }
 
@@ -586,7 +604,8 @@ private fun WordWorkspace(
                         text = block.text.ifEmpty { " " },
                         style = TextStyle(fontSize = (16 * scale).sp, lineHeight = (27 * scale).sp),
                         color = paper.content,
-                        modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                        textAlign = align,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
                     )
                 }
             }
@@ -606,13 +625,13 @@ private fun WordWorkspace(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OfficeChip(
-                        label = block.style.label + " ▾",
+                        label = paragraphStyleLabel(block.style, strings) + " ▾",
                         selected = false,
                         onClick = { stylePickerFor = index },
                     )
                     Spacer(Modifier.weight(1f))
                     AppTextButton(
-                        text = "上移",
+                        text = strings.moveUp,
                         enabled = index > 0,
                         onClick = {
                             val list = office.blocks.toMutableList()
@@ -622,9 +641,39 @@ private fun WordWorkspace(
                         },
                     )
                     AppTextButton(
-                        text = "删除",
+                        text = strings.delete,
                         onClick = {
                             val list = office.blocks.toMutableList().also { l -> l.removeAt(index) }
+                            onChange(office.copy(blocks = list))
+                        },
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OfficeChip(
+                        label = strings.alignLeft,
+                        selected = block.align == 0,
+                        onClick = {
+                            val list = office.blocks.toMutableList()
+                            list[index] = block.copy(align = 0)
+                            onChange(office.copy(blocks = list))
+                        },
+                    )
+                    OfficeChip(
+                        label = strings.alignCenter,
+                        selected = block.align == 1,
+                        onClick = {
+                            val list = office.blocks.toMutableList()
+                            list[index] = block.copy(align = 1)
+                            onChange(office.copy(blocks = list))
+                        },
+                    )
+                    OfficeChip(
+                        label = strings.alignRight,
+                        selected = block.align == 2,
+                        onClick = {
+                            val list = office.blocks.toMutableList()
+                            list[index] = block.copy(align = 2)
                             onChange(office.copy(blocks = list))
                         },
                     )
@@ -635,6 +684,11 @@ private fun WordWorkspace(
                     ParagraphStyle.HEADING2 -> (18 * scale).sp
                     else -> (16 * scale).sp
                 }
+                val alignStyle = when (block.align) {
+                    1 -> TextAlign.Center
+                    2 -> TextAlign.Right
+                    else -> TextAlign.Left
+                }
                 AppTextField(
                     value = block.text,
                     onValueChange = { text ->
@@ -644,9 +698,9 @@ private fun WordWorkspace(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = when (block.style) {
-                        ParagraphStyle.BULLET -> "列表项内容"
-                        ParagraphStyle.NUMBERED -> "编号项内容"
-                        else -> "输入段落内容…"
+                        ParagraphStyle.BULLET -> strings.bulletLabel
+                        ParagraphStyle.NUMBERED -> strings.numberedLabel
+                        else -> strings.paragraphInputLabel
                     },
                     minLines = if (block.style == ParagraphStyle.NORMAL) 2 else 1,
                     maxLines = 12,
@@ -657,6 +711,7 @@ private fun WordWorkspace(
                         } else {
                             FontWeight.Normal
                         },
+                        textAlign = alignStyle,
                         lineHeight = (fontSize.value * 1.45f).sp,
                     ),
                 )
@@ -666,8 +721,8 @@ private fun WordWorkspace(
 
     AppDialog(
         show = stylePickerFor != null,
-        title = "段落样式",
-        summary = "选择第 ${(stylePickerFor ?: 0) + 1} 段的排版样式。",
+        title = strings.paragraphStyleTitle,
+        summary = tr(strings.paragraphStyleSummary, (stylePickerFor ?: 0) + 1),
         onDismissRequest = { stylePickerFor = null },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -684,7 +739,7 @@ private fun WordWorkspace(
                     },
                     primary = office.blocks.getOrNull(stylePickerFor ?: -1)?.style == style,
                     modifier = Modifier.fillMaxWidth(),
-                ) { AppText(style.label) }
+                ) { AppText(paragraphStyleLabel(style, strings)) }
             }
         }
     }
@@ -704,6 +759,7 @@ private fun ExcelWorkspace(
 ) {
     val palette = appColors()
     val styles = appTextStyles()
+    val strings = appStrings()
     var activeSheet by rememberSaveable { mutableIntStateOf(0) }
     val sheetIndex = activeSheet.coerceIn(0, office.sheets.lastIndex)
     val sheet = office.sheets[sheetIndex]
@@ -738,7 +794,7 @@ private fun ExcelWorkspace(
                 )
             }
             OfficeChip(
-                label = "+ 工作表",
+                label = strings.addSheet,
                 selected = false,
                 onClick = {
                     val next = office.sheets + SheetData(
@@ -758,12 +814,12 @@ private fun ExcelWorkspace(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            AppTextButton(text = "重命名", onClick = {
+            AppTextButton(text = strings.renameSheet, onClick = {
                 renameText = sheet.name
                 showRenameDialog = true
             })
             AppTextButton(
-                text = "删除表",
+                text = strings.deleteSheet,
                 enabled = office.sheets.size > 1,
                 onClick = {
                     val list = office.sheets.toMutableList().also { l -> l.removeAt(sheetIndex) }
@@ -771,19 +827,19 @@ private fun ExcelWorkspace(
                     activeSheet = (sheetIndex - 1).coerceAtLeast(0)
                 },
             )
-            AppTextButton(text = "+ 行", onClick = {
+            AppTextButton(text = strings.addRow, onClick = {
                 val width = sheet.rows.maxOfOrNull { it.size }?.coerceAtLeast(1) ?: 1
                 val insertAt = (selectedRow + 1).coerceIn(0, sheet.rows.size)
                 val list = sheet.rows.toMutableList()
                 list.add(insertAt, MutableList(width) { "" })
                 replaceSheet(sheet.copy(rows = list))
             })
-            AppTextButton(text = "+ 列", onClick = {
+            AppTextButton(text = strings.addCol, onClick = {
                 val rows = sheet.rows.map { it + listOf("") }
                 replaceSheet(sheet.copy(rows = rows))
             })
             AppTextButton(
-                text = "删选中行",
+                text = strings.deleteSelectedRow,
                 enabled = sheet.rows.size > 1,
                 onClick = {
                     val r = selectedRow.coerceIn(0, sheet.rows.lastIndex)
@@ -793,7 +849,7 @@ private fun ExcelWorkspace(
                 },
             )
             AppTextButton(
-                text = "删选中列",
+                text = strings.deleteSelectedCol,
                 enabled = (sheet.rows.maxOfOrNull { it.size } ?: 0) > 1,
                 onClick = {
                     val c = selectedCol
@@ -806,13 +862,14 @@ private fun ExcelWorkspace(
 
         Spacer(Modifier.height(6.dp))
         AppText(
-            text = "当前单元格 ${columnLabel(selectedCol)}${selectedRow + 1}（可直接在下方输入）",
+            text = tr(strings.currentCellLabel, "${columnLabel(selectedCol)}${selectedRow + 1}"),
             style = styles.footnote2,
             color = palette.onSurfaceVariant,
         )
         Spacer(Modifier.height(6.dp))
+        val selectedRaw = sheet.rows.getOrNull(selectedRow)?.getOrNull(selectedCol).orEmpty()
         AppTextField(
-            value = sheet.rows.getOrNull(selectedRow)?.getOrNull(selectedCol).orEmpty(),
+            value = selectedRaw,
             onValueChange = { value ->
                 val rows = sheet.rows.mapIndexed { ri, row ->
                     if (ri != selectedRow) row else row.mapIndexed { ci, cell -> if (ci == selectedCol) value else cell }
@@ -820,23 +877,31 @@ private fun ExcelWorkspace(
                 replaceSheet(sheet.copy(rows = rows))
             },
             modifier = Modifier.fillMaxWidth(),
-            label = "单元格内容（数字会作为数值导出）",
+            label = strings.cellInputLabel,
             singleLine = true,
             textStyle = styles.main,
         )
+        if (selectedRaw.trim().startsWith("=") && selectedRaw.trim().length > 1) {
+            Spacer(Modifier.height(4.dp))
+            AppText(
+                text = tr(strings.formulaHint, evaluateCellValue(sheet, selectedRow, selectedCol)),
+                style = styles.footnote2,
+                color = palette.primary,
+            )
+        }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OfficeChip(
-                label = "从剪贴板粘贴表格",
+                label = strings.pasteTableBtn,
                 selected = false,
                 onClick = {
                     val clip = actions.readClipboard()
                     if (clip.isNullOrBlank()) {
-                        onNotice("剪贴板为空：可复制 Excel 或表格文本后再粘贴")
+                        onNotice(strings.clipboardEmptyTable)
                     } else {
                         val table = parseDelimitedTable(clip)
                         if (table.isEmpty()) {
-                            onNotice("未识别到可粘贴的表格数据")
+                            onNotice(strings.pasteTableFailed)
                         } else {
                             val rows = sheet.rows.map { it.toMutableList() }.toMutableList()
                             table.forEachIndexed { dr, rowValues ->
@@ -850,12 +915,12 @@ private fun ExcelWorkspace(
                             }
                             val maxCols = rows.maxOf { it.size }.coerceAtLeast(1)
                             replaceSheet(sheet.copy(rows = rows.map { r -> List(maxCols) { r.getOrElse(it) { "" } } }))
-                            onNotice("已粘贴 ${table.size} 行表格数据到 ${columnLabel(selectedCol)}${selectedRow + 1}")
+                            onNotice(tr(strings.pasteSuccessMsg, table.size, "${columnLabel(selectedCol)}${selectedRow + 1}"))
                         }
                     }
                 },
             )
-            AppTextButton(text = "导出 CSV 文本", onClick = {
+            AppTextButton(text = strings.exportCsvText, onClick = {
                 actions.shareText("${sheet.name} CSV", officeToCsv(office))
             })
         }
@@ -910,6 +975,8 @@ private fun ExcelWorkspace(
                             for (c in 0 until colCount) {
                                 val value = sheet.rows[r].getOrElse(c) { "" }
                                 val isSelected = r == selectedRow && c == selectedCol
+                                val isFormula = value.trim().startsWith("=") && value.trim().length > 1
+                                val shownValue = if (isFormula && !isSelected) evaluateCellValue(sheet, r, c) else value
                                 Box(
                                     modifier = Modifier
                                         .width(cellWidth)
@@ -919,11 +986,15 @@ private fun ExcelWorkspace(
                                             color = if (isSelected) palette.primary else palette.outline.copy(alpha = 0.28f),
                                         )
                                         .background(if (isSelected) palette.primaryContainer.copy(alpha = 0.45f) else palette.surface)
+                                        .clickable {
+                                            selectedRow = r
+                                            selectedCol = c
+                                        }
                                         .padding(horizontal = 6.dp),
                                     contentAlignment = Alignment.CenterStart,
                                 ) {
                                     BasicTextField(
-                                        value = value,
+                                        value = shownValue,
                                         onValueChange = { newValue ->
                                             selectedRow = r
                                             selectedCol = c
@@ -932,10 +1003,12 @@ private fun ExcelWorkspace(
                                             }
                                             replaceSheet(sheet.copy(rows = rows))
                                         },
+                                        readOnly = isFormula && !isSelected,
                                         singleLine = true,
                                         textStyle = TextStyle(
                                             fontSize = (13.5 * scale).sp,
-                                            color = palette.onSurface,
+                                            color = if (isFormula) palette.primary else palette.onSurface,
+                                            fontWeight = if (isFormula) FontWeight.Medium else FontWeight.Normal,
                                         ),
                                         modifier = Modifier.fillMaxWidth(),
                                     )
@@ -950,8 +1023,8 @@ private fun ExcelWorkspace(
 
     AppDialog(
         show = showRenameDialog,
-        title = "重命名工作表",
-        summary = "名称最多 31 个字符，不能包含 [ ] : * ? / \\ 符号。",
+        title = strings.renameSheetTitle,
+        summary = strings.renameSheetSummary,
         onDismissRequest = { showRenameDialog = false },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -959,13 +1032,13 @@ private fun ExcelWorkspace(
                 value = renameText,
                 onValueChange = { renameText = it.take(31) },
                 modifier = Modifier.fillMaxWidth(),
-                label = "工作表名称",
+                label = strings.sheetNameLabel,
                 singleLine = true,
             )
             Spacer(Modifier.height(14.dp))
             DialogButtons(
-                cancelText = "取消",
-                confirmText = "确定",
+                cancelText = strings.cancel,
+                confirmText = strings.confirm,
                 onCancel = { showRenameDialog = false },
                 onConfirm = {
                     if (renameText.isNotBlank()) {
@@ -998,14 +1071,15 @@ private fun PowerPointWorkspace(
     office: OfficeDocument,
     onChange: (OfficeDocument) -> Unit,
     preview: Boolean,
-    accent: Color,
     scale: Float,
 ) {
     val palette = appColors()
     val styles = appTextStyles()
+    val strings = appStrings()
     var activeSlide by rememberSaveable { mutableIntStateOf(0) }
     val index = activeSlide.coerceIn(0, office.slides.lastIndex)
     val slide = office.slides[index]
+    val slideAccent = PptxAccentColors[office.accentIndex.coerceIn(0, PptxAccentColors.lastIndex)]
 
     Row(
         modifier = Modifier
@@ -1015,17 +1089,62 @@ private fun PowerPointWorkspace(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         office.slides.forEachIndexed { i, _ ->
-            OfficeChip(label = "第 ${i + 1} 页", selected = i == index, onClick = { activeSlide = i })
+            OfficeChip(label = tr(strings.slidePageChip, i + 1), selected = i == index, onClick = { activeSlide = i })
         }
         OfficeChip(
-            label = "+ 新建页",
+            label = strings.newSlideBtn,
             selected = false,
             onClick = {
-                val next = office.slides + SlideData(title = "新幻灯片 ${office.slides.size + 1}", body = "")
+                val next = office.slides + SlideData(title = tr(strings.newSlideDefaultTitle, office.slides.size + 1), body = "")
                 onChange(office.copy(slides = next))
                 activeSlide = next.lastIndex
             },
         )
+    }
+
+    if (!preview) {
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppText(text = strings.themeColorLabel, style = styles.footnote1, color = palette.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
+            PptxAccentColors.forEachIndexed { cIdx, cColor ->
+                Box(
+                    modifier = Modifier
+                        .padding(end = 10.dp)
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(cColor)
+                        .border(
+                            width = if (office.accentIndex == cIdx) 2.5.dp else 0.dp,
+                            color = if (office.accentIndex == cIdx) palette.onSurface else Color.Transparent,
+                            shape = CircleShape,
+                        )
+                        .clickable { onChange(office.copy(accentIndex = cIdx)) },
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            AppText(text = strings.layoutLabel, style = styles.footnote1, color = palette.onSurfaceVariant, modifier = Modifier.padding(end = 4.dp))
+            OfficeChip(label = strings.layoutStandard, selected = slide.layout == 0, onClick = {
+                val list = office.slides.toMutableList()
+                list[index] = slide.copy(layout = 0)
+                onChange(office.copy(slides = list))
+            })
+            OfficeChip(label = strings.layoutCover, selected = slide.layout == 1, onClick = {
+                val list = office.slides.toMutableList()
+                list[index] = slide.copy(layout = 1)
+                onChange(office.copy(slides = list))
+            })
+            OfficeChip(label = strings.layoutSection, selected = slide.layout == 2, onClick = {
+                val list = office.slides.toMutableList()
+                list[index] = slide.copy(layout = 2)
+                onChange(office.copy(slides = list))
+            })
+        }
     }
 
     Spacer(Modifier.height(12.dp))
@@ -1033,9 +1152,10 @@ private fun PowerPointWorkspace(
         slide = slide,
         slideNumber = index + 1,
         total = office.slides.size,
-        accent = accent,
+        accent = slideAccent,
         modifier = Modifier.fillMaxWidth(),
         scale = scale,
+        strings = strings,
     )
 
     if (!preview) {
@@ -1048,7 +1168,7 @@ private fun PowerPointWorkspace(
                 onChange(office.copy(slides = list))
             },
             modifier = Modifier.fillMaxWidth(),
-            label = "本页标题",
+            label = strings.slideTitleLabel,
             singleLine = true,
             textStyle = styles.title3,
         )
@@ -1061,10 +1181,24 @@ private fun PowerPointWorkspace(
                 onChange(office.copy(slides = list))
             },
             modifier = Modifier.fillMaxWidth(),
-            label = "正文要点（每行一个要点，将自动生成项目符号）",
-            minLines = 5,
+            label = strings.slideBodyLabel,
+            minLines = if (slide.layout == 2) 2 else 5,
             maxLines = 12,
             textStyle = TextStyle(fontSize = (16 * scale).sp, lineHeight = (25 * scale).sp),
+        )
+        Spacer(Modifier.height(10.dp))
+        AppTextField(
+            value = slide.notes,
+            onValueChange = { newNotes ->
+                val list = office.slides.toMutableList()
+                list[index] = slide.copy(notes = newNotes)
+                onChange(office.copy(slides = list))
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = strings.slideNotesLabel,
+            minLines = 2,
+            maxLines = 5,
+            textStyle = TextStyle(fontSize = (14 * scale).sp, lineHeight = (21 * scale).sp),
         )
         Spacer(Modifier.height(10.dp))
         Row(
@@ -1073,13 +1207,13 @@ private fun PowerPointWorkspace(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OfficeChip(label = "复制本页", selected = false, onClick = {
+            OfficeChip(label = strings.duplicateSlide, selected = false, onClick = {
                 val list = office.slides.toMutableList()
                 list.add(index + 1, slide.copy())
                 onChange(office.copy(slides = list))
                 activeSlide = index + 1
             })
-            OfficeChip(label = "前移", selected = false, onClick = {
+            OfficeChip(label = strings.moveForward, selected = false, onClick = {
                 if (index > 0) {
                     val list = office.slides.toMutableList()
                     val item = list.removeAt(index)
@@ -1088,7 +1222,7 @@ private fun PowerPointWorkspace(
                     activeSlide = index - 1
                 }
             })
-            OfficeChip(label = "后移", selected = false, onClick = {
+            OfficeChip(label = strings.moveBackward, selected = false, onClick = {
                 if (index < office.slides.lastIndex) {
                     val list = office.slides.toMutableList()
                     val item = list.removeAt(index)
@@ -1097,11 +1231,11 @@ private fun PowerPointWorkspace(
                     activeSlide = index + 1
                 }
             })
-            OfficeChip(label = "删除本页", selected = false, onClick = {
+            OfficeChip(label = strings.deleteSlide, selected = false, onClick = {
                 val list = office.slides.toMutableList().also { l -> l.removeAt(index) }
                 val safe = list.ifEmpty { listOf(SlideData()) }
                 onChange(office.copy(slides = safe))
-                activeSlide = (index - 1).coerceAtLeast(0)
+                activeSlide = (index - 1).coerceAtMost(safe.lastIndex).coerceAtLeast(0)
             })
         }
     }
@@ -1115,55 +1249,89 @@ private fun SlideCanvas(
     accent: Color,
     modifier: Modifier = Modifier,
     scale: Float,
+    strings: com.defaultnotes.app.i18n.AppStrings = com.defaultnotes.app.i18n.StringsZhCn,
 ) {
     Box(
         modifier = modifier
             .aspectRatio(16f / 9f)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFFFDFCF9))
+            .background(if (slide.layout == 1) accent.copy(alpha = 0.09f) else Color(0xFFFDFCF9))
             .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(18.dp)),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(7.dp)
+                .height(if (slide.layout == 1) 10.dp else 7.dp)
                 .background(accent),
         )
+        if (slide.layout == 2) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(14.dp)
+                    .align(Alignment.CenterStart)
+                    .background(accent),
+            )
+        }
+
+        val isCover = slide.layout == 1
+        val isSection = slide.layout == 2
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 26.dp, vertical = 20.dp),
+            horizontalAlignment = if (isCover) Alignment.CenterHorizontally else Alignment.Start,
         ) {
+            Spacer(modifier = Modifier.weight(if (isCover || isSection) 1f else 0f))
             AppText(
-                text = slide.title.ifEmpty { "点击输入幻灯片标题" },
+                text = slide.title.ifEmpty { strings.slideTitlePlaceholder },
                 style = TextStyle(
-                    fontSize = (22 * scale).sp,
+                    fontSize = (when { isCover -> 27f; isSection -> 25f; else -> 22f } * scale).sp,
                     fontWeight = FontWeight.Bold,
-                    lineHeight = (29 * scale).sp,
+                    lineHeight = (33 * scale).sp,
                 ),
-                color = if (slide.title.isEmpty()) Color(0xFF9A9288) else Color(0xFF211A14),
+                color = when {
+                    slide.title.isEmpty() -> Color(0xFF9A9288)
+                    isSection -> accent
+                    else -> Color(0xFF211A14)
+                },
+                textAlign = if (isCover) TextAlign.Center else TextAlign.Left,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(10.dp))
-            val bullets = slide.body.lines().map { it.trim() }.filter { it.isNotEmpty() }.take(6)
-            bullets.forEach { line ->
-                Row(modifier = Modifier.padding(top = 3.dp, bottom = 3.dp)) {
-                    AppText(text = "•", color = accent, style = TextStyle(fontSize = (15 * scale).sp, fontWeight = FontWeight.Bold))
-                    Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.height(if (isCover) 14.dp else 10.dp))
+            val bodyLines = slide.body.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            if (isCover || isSection) {
+                bodyLines.take(3).forEach { line ->
                     AppText(
                         text = line,
                         color = Color(0xFF4A423B),
-                        style = TextStyle(fontSize = (15 * scale).sp, lineHeight = (21 * scale).sp),
+                        textAlign = if (isCover) TextAlign.Center else TextAlign.Left,
+                        style = TextStyle(fontSize = (15 * scale).sp, lineHeight = (22 * scale).sp),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
                     )
                 }
+            } else {
+                bodyLines.take(6).forEach { line ->
+                    Row(modifier = Modifier.padding(top = 3.dp, bottom = 3.dp)) {
+                        AppText(text = "•", color = accent, style = TextStyle(fontSize = (15 * scale).sp, fontWeight = FontWeight.Bold))
+                        Spacer(Modifier.width(8.dp))
+                        AppText(
+                            text = line,
+                            color = Color(0xFF4A423B),
+                            style = TextStyle(fontSize = (15 * scale).sp, lineHeight = (21 * scale).sp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                if (bodyLines.isEmpty()) {
+                    AppText(text = strings.slideBodyPlaceholder, color = Color(0xFFB0A79E), style = TextStyle(fontSize = (14 * scale).sp))
+                }
             }
-            if (bullets.isEmpty()) {
-                AppText(text = "在这里输入本页要点", color = Color(0xFFB0A79E), style = TextStyle(fontSize = (14 * scale).sp))
-            }
+            Spacer(modifier = Modifier.weight(if (isCover || isSection) 1f else 0f))
         }
         AppText(
             text = "$slideNumber / $total",
