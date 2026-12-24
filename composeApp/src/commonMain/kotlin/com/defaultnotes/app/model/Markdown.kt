@@ -14,6 +14,11 @@ sealed interface MdBlock {
 
     data class Quote(val text: String) : MdBlock
     data class Code(val language: String, val code: String) : MdBlock
+    data class Table(
+        val headers: List<String>,
+        val alignments: List<Int>, // 0 = left, 1 = center, 2 = right
+        val rows: List<List<String>>,
+    ) : MdBlock
     data object Divider : MdBlock
 }
 
@@ -24,6 +29,49 @@ private val numberedRegex = Regex("""^(\s*)(\d+)[.)]\s+(.*)$""")
 private val quoteRegex = Regex("""^(\s*)>\s?(.*)$""")
 private val dividerRegex = Regex("""^\s*(-{3,}|\*{3,}|_{3,})\s*$""")
 private val fenceRegex = Regex("""^\s*```(.*)$""")
+private val tableDividerCellRegex = Regex("""^:?-{3,}:?$""")
+
+private fun splitTableRow(raw: String): List<String> {
+    var line = raw.trim()
+    if (line.startsWith("|")) line = line.substring(1)
+    if (line.endsWith("|")) line = line.dropLast(1)
+    val cells = mutableListOf<String>()
+    val cur = StringBuilder()
+    var i = 0
+    while (i < line.length) {
+        val ch = line[i]
+        if (ch == '\\' && i + 1 < line.length && line[i + 1] == '|') {
+            cur.append('|')
+            i += 2
+            continue
+        }
+        if (ch == '|') {
+            cells.add(cur.toString().trim())
+            cur.setLength(0)
+        } else {
+            cur.append(ch)
+        }
+        i++
+    }
+    cells.add(cur.toString().trim())
+    return cells
+}
+
+private fun isTableDividerLine(raw: String): Boolean {
+    val trimmed = raw.trim()
+    if (!trimmed.contains("|")) return false
+    val cells = splitTableRow(trimmed)
+    return cells.isNotEmpty() && cells.all { tableDividerCellRegex.matches(it) }
+}
+
+private fun isTableStart(lines: List<String>, index: Int): Boolean {
+    if (index + 1 >= lines.size) return false
+    val header = lines[index].trim()
+    if (!header.contains("|")) return false
+    if (!isTableDividerLine(lines[index + 1])) return false
+    val hCount = splitTableRow(header).size
+    return hCount >= 1 && splitTableRow(lines[index + 1]).size == hCount
+}
 private val toggleTaskRegex = Regex("""^(\s*[-*+] \[)( |x|X)(\].*)$""")
 
 private fun startsBlock(raw: String): Boolean {
@@ -35,7 +83,7 @@ private fun startsBlock(raw: String): Boolean {
         quoteRegex.matches(raw) ||
         bulletRegex.matches(raw) ||
         numberedRegex.matches(raw) ||
-        fenceRegex.matches(raw)
+        fenceRegex.matches(raw) || isTableDividerLine(raw)
 }
 
 fun parseMarkdown(content: String): List<MdBlock> {
@@ -61,6 +109,27 @@ fun parseMarkdown(content: String): List<MdBlock> {
             }
             if (index < lines.size) index++
             blocks.add(MdBlock.Code(language, code.joinToString("\n")))
+            continue
+        }
+
+        if (isTableStart(lines, index)) {
+            val headers = splitTableRow(lines[index])
+            val dividerCells = splitTableRow(lines[index + 1])
+            val alignments = dividerCells.map { cell ->
+                when {
+                    cell.startsWith(":") && cell.endsWith(":") -> 1
+                    cell.endsWith(":") -> 2
+                    else -> 0
+                }
+            }
+            val rows = mutableListOf<List<String>>()
+            index += 2
+            while (index < lines.size && lines[index].isNotBlank() && lines[index].contains("|") && !isTableDividerLine(lines[index])) {
+                val rawCells = splitTableRow(lines[index])
+                rows.add(List(headers.size) { c -> rawCells.getOrElse(c) { "" } })
+                index++
+            }
+            blocks.add(MdBlock.Table(headers, alignments, rows))
             continue
         }
 
@@ -126,7 +195,7 @@ fun parseMarkdown(content: String): List<MdBlock> {
 
         val paragraph = mutableListOf(line)
         index++
-        while (index < lines.size && !startsBlock(lines[index])) {
+        while (index < lines.size && !startsBlock(lines[index]) && !isTableStart(lines, index)) {
             paragraph.add(lines[index].trim())
             index++
         }

@@ -48,7 +48,7 @@ import com.defaultnotes.app.model.NoteFormat
 import com.defaultnotes.app.model.TextNoteFormats
 import kotlinx.coroutines.launch
 
-const val APP_VERSION = "1.3.0"
+const val APP_VERSION = "1.4.0"
 const val MIUIX_VERSION = "0.9.5-rc06"
 
 @Composable
@@ -71,6 +71,7 @@ fun SettingsScreen(
     val strings = appStrings()
     val resolvedLang = resolveAppLanguage(settings)
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var pinDialogMode by remember { mutableStateOf<String?>(null) }
     val trashCount = remember(notes) { notes.count { it.isDeleted } }
     val activeCount = notes.size - trashCount
     val favoriteCount = remember(notes) { notes.count { !it.isDeleted && it.isFavorite } }
@@ -359,6 +360,43 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(14.dp))
+            AppSectionTitle(text = strings.pinLockSection)
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                AppText(text = strings.pinLockTitle, style = styles.title4, color = palette.onSurface)
+                Spacer(Modifier.height(4.dp))
+                AppText(
+                    text = if (settings.pinHash.isNotEmpty()) strings.pinLockEnabledSummary else strings.pinLockDisabledSummary,
+                    style = styles.body2,
+                    color = palette.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (settings.pinHash.isEmpty()) {
+                        AppButton(onClick = { pinDialogMode = "set" }, primary = true) {
+                            AppText(strings.pinSetBtn)
+                        }
+                    } else {
+                        AppButton(onClick = { pinDialogMode = "change" }, primary = true) {
+                            AppText(strings.pinChangeBtn)
+                        }
+                        AppTextButton(text = strings.pinDisableBtn, onClick = { pinDialogMode = "disable" })
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                AppDivider()
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        AppText(text = strings.autoCleanTrashTitle, style = styles.title4, color = palette.onSurface)
+                        AppText(text = strings.autoCleanTrashSummary, style = styles.body2, color = palette.onSurfaceVariant)
+                    }
+                    AppSwitch(
+                        checked = settings.autoCleanTrash,
+                        onCheckedChange = { onSettingsChange(settings.copy(autoCleanTrash = it)) },
+                    )
+                }
+            }
+
             AppSectionTitle(text = strings.dataSection)
             AppCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -565,6 +603,17 @@ fun SettingsScreen(
             )
         }
     }
+    PinManageDialog(
+        show = pinDialogMode != null,
+        mode = pinDialogMode ?: "set",
+        currentHash = settings.pinHash,
+        currentSalt = settings.pinSalt,
+        onDismiss = { pinDialogMode = null },
+        onApply = { hash, salt ->
+            onSettingsChange(settings.copy(pinHash = hash, pinSalt = salt))
+        },
+        onMessage = { msg -> showMessage(msg) },
+    )
 }
 
 @Composable

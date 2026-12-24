@@ -1,6 +1,7 @@
 package com.defaultnotes.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +57,15 @@ import com.defaultnotes.app.model.SortModeLabels
 import com.defaultnotes.app.model.TextNoteFormats
 import com.defaultnotes.app.model.officeToPlainText
 import com.defaultnotes.app.model.sortNotes
+import com.defaultnotes.app.model.batchAddTag
+import com.defaultnotes.app.model.batchDeleteForever
+import com.defaultnotes.app.model.batchMoveToTrash
+import com.defaultnotes.app.model.batchRestoreNotes
+import com.defaultnotes.app.model.batchSetCategory
+import com.defaultnotes.app.model.batchSetFavorite
+import com.defaultnotes.app.model.mergeNotesForShare
+import com.defaultnotes.app.model.shouldFavoriteSelection
+import com.defaultnotes.app.model.NoteCategories
 import kotlinx.coroutines.launch
 
 @Composable
@@ -74,6 +84,8 @@ fun HomeScreen(
     onDeletePermanently: (Note) -> Unit,
     onEmptyTrash: () -> Unit,
     onSortModeChange: (Int) -> Unit,
+    onBatchNotesChange: (List<Note>) -> Unit = {},
+    onBatchShare: (String) -> Unit = {},
 ) {
     val palette = appColors()
     val styles = appTextStyles()
@@ -93,8 +105,16 @@ fun HomeScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var showTemplateDialog by remember { mutableStateOf(false) }
     var formatFilter by rememberSaveable { mutableIntStateOf(0) }
+    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var showBatchTagDialog by remember { mutableStateOf(false) }
+    var batchTagInput by remember { mutableStateOf("") }
+    var showBatchCategoryDialog by remember { mutableStateOf(false) }
+    var showBatchDeleteConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedTab) {
+        selectionMode = false
+        selectedIds = emptySet()
         if (selectedTab == 2) {
             searchActive = false
             queryText = ""
@@ -175,12 +195,28 @@ fun HomeScreen(
         }
     }
 
+    val visibleIds = (pinnedNotes + regularNotes).map { it.id }.toSet()
+    fun toggleSelect(id: String) {
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
+
     AppScaffold(
         topBar = {
             AppHomeTopBar(
-                title = pageTitle,
-                subtitle = subtitle,
+                title = if (selectionMode) tr(strings.selectedCountLabel, selectedIds.size) else pageTitle,
+                subtitle = if (selectionMode) " " else subtitle,
                 actions = {
+                    if (selectionMode) {
+                        AppTextButton(
+                            text = strings.selectAllLabel,
+                            onClick = {
+                                selectedIds = if (selectedIds.containsAll(visibleIds)) emptySet() else visibleIds
+                            },
+                        )
+                        AppIconButton(onClick = { selectionMode = false; selectedIds = emptySet() }) {
+                            AppIcon(imageVector = AppIcons.Close, contentDescription = strings.cancel)
+                        }
+                    } else {
                     if (selectedTab != 2) {
                         AppIconButton(
                             onClick = {
@@ -202,13 +238,72 @@ fun HomeScreen(
                             AppIcon(imageVector = AppIcons.Delete, contentDescription = strings.clearTrash)
                         }
                     }
+                    if (filteredNotes.isNotEmpty()) {
+                        AppIconButton(onClick = { selectionMode = true; selectedIds = emptySet() }) {
+                            AppIcon(imageVector = AppIcons.Tasks, contentDescription = strings.selectModeLabel)
+                        }
+                    }
                     AppIconButton(onClick = onOpenSettings) {
                         AppIcon(imageVector = AppIcons.Settings, contentDescription = strings.settings)
+                    }
                     }
                 },
             )
         },
         bottomBar = {
+            if (selectionMode) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.surface)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    val favTarget = !shouldFavoriteSelection(notes, selectedIds)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (selectedTab != 2) {
+                            AppTextButton(
+                                text = if (favTarget) strings.favorite else strings.unfavorite,
+                                onClick = {
+                                    onBatchNotesChange(batchSetFavorite(notes, selectedIds, favTarget, currentTimeMillis()))
+                                },
+                            )
+                            AppTextButton(text = strings.batchTagBtn, onClick = { batchTagInput = ""; showBatchTagDialog = true })
+                            AppTextButton(text = strings.batchCategoryBtn, onClick = { showBatchCategoryDialog = true })
+                            AppTextButton(
+                                text = strings.batchShareBtn,
+                                onClick = {
+                                    val selectedNotes = notes.filter { it.id in selectedIds }
+                                    if (selectedNotes.isNotEmpty()) onBatchShare(mergeNotesForShare(selectedNotes, strings.untitledNote))
+                                },
+                            )
+                            AppTextButton(
+                                text = strings.moveToTrash,
+                                onClick = {
+                                    onBatchNotesChange(batchMoveToTrash(notes, selectedIds, currentTimeMillis()))
+                                    selectedIds = emptySet()
+                                },
+                            )
+                        } else {
+                            AppTextButton(
+                                text = strings.restore,
+                                onClick = {
+                                    onBatchNotesChange(batchRestoreNotes(notes, selectedIds, currentTimeMillis()))
+                                    selectedIds = emptySet()
+                                },
+                            )
+                            AppTextButton(
+                                text = strings.deleteForever,
+                                onClick = { showBatchDeleteConfirm = true },
+                            )
+                        }
+                    }
+                }
+            } else {
             AppNavigationBar {
                 AppNavigationBarItem(
                     selected = selectedTab == 0,
@@ -230,6 +325,7 @@ fun HomeScreen(
                     label = strings.navTrash,
                     badgeCount = trashNotes.size,
                 )
+            }
             }
         },
         floatingActionButton = {
@@ -361,7 +457,14 @@ fun HomeScreen(
                         )
                     }
                     items(items = pinnedNotes, key = { "pinned-${it.id}" }) { note ->
-                        NoteCard(note = note, onClick = { onOpenNote(note) }, highlightQuery = query, strings = strings)
+                        NoteCard(
+                            note = note,
+                            onClick = { if (selectionMode) toggleSelect(note.id) else onOpenNote(note) },
+                            highlightQuery = query,
+                            strings = strings,
+                            selectionMode = selectionMode,
+                            selected = note.id in selectedIds,
+                        )
                     }
                 }
                 if (regularNotes.isNotEmpty()) {
@@ -377,17 +480,26 @@ fun HomeScreen(
                         if (selectedTab == 2) {
                             NoteCard(
                                 note = note,
-                                onClick = null,
-                                onRestore = {
+                                onClick = if (selectionMode) ({ toggleSelect(note.id) }) else null,
+                                onRestore = if (selectionMode) null else ({
                                     onRestore(note)
                                     showMessage(tr(strings.restoredMessage, localizedTitle(note, strings)))
-                                },
-                                onDelete = { pendingDelete = note },
+                                }),
+                                onDelete = if (selectionMode) null else ({ pendingDelete = note }),
                                 highlightQuery = "",
                                 strings = strings,
+                                selectionMode = selectionMode,
+                                selected = note.id in selectedIds,
                             )
                         } else {
-                            NoteCard(note = note, onClick = { onOpenNote(note) }, highlightQuery = query, strings = strings)
+                            NoteCard(
+                            note = note,
+                            onClick = { if (selectionMode) toggleSelect(note.id) else onOpenNote(note) },
+                            highlightQuery = query,
+                            strings = strings,
+                            selectionMode = selectionMode,
+                            selected = note.id in selectedIds,
+                        )
                         }
                     }
                 }
@@ -598,6 +710,74 @@ fun HomeScreen(
             }
         }
     }
+    AppDialog(
+        show = showBatchTagDialog,
+        title = strings.batchTagTitle,
+        onDismissRequest = { showBatchTagDialog = false },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AppTextField(
+                value = batchTagInput,
+                onValueChange = { batchTagInput = it.take(16) },
+                modifier = Modifier.fillMaxWidth(),
+                label = strings.tagNameLabel,
+                singleLine = true,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppTextButton(text = strings.cancel, onClick = { showBatchTagDialog = false }, modifier = Modifier.weight(1f))
+                AppButton(
+                    onClick = {
+                        onBatchNotesChange(batchAddTag(notes, selectedIds, batchTagInput, currentTimeMillis()))
+                        showBatchTagDialog = false
+                        showMessage(tr(strings.batchUpdatedMsg, selectedIds.size))
+                    },
+                    primary = true,
+                    enabled = batchTagInput.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                ) { AppText(strings.add) }
+            }
+        }
+    }
+
+    AppDialog(
+        show = showBatchCategoryDialog,
+        title = strings.chooseCategoryTitle,
+        onDismissRequest = { showBatchCategoryDialog = false },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            NoteCategories.forEach { cat ->
+                AppButton(
+                    onClick = {
+                        onBatchNotesChange(batchSetCategory(notes, selectedIds, cat, currentTimeMillis()))
+                        showBatchCategoryDialog = false
+                        showMessage(tr(strings.batchUpdatedMsg, selectedIds.size))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { AppText(categoryLabel(cat, strings)) }
+            }
+        }
+    }
+
+    AppDialog(
+        show = showBatchDeleteConfirm,
+        title = strings.deleteForever,
+        summary = tr(strings.selectedCountLabel, selectedIds.size),
+        onDismissRequest = { showBatchDeleteConfirm = false },
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AppTextButton(text = strings.cancel, onClick = { showBatchDeleteConfirm = false }, modifier = Modifier.weight(1f))
+            AppButton(
+                onClick = {
+                    onBatchNotesChange(batchDeleteForever(notes, selectedIds))
+                    selectedIds = emptySet()
+                    showBatchDeleteConfirm = false
+                },
+                danger = true,
+                modifier = Modifier.weight(1f),
+            ) { AppText(strings.deleteForever) }
+        }
+    }
 }
 
 @Composable
@@ -636,6 +816,8 @@ private fun NoteCard(
     onDelete: (() -> Unit)? = null,
     highlightQuery: String = "",
     strings: com.defaultnotes.app.i18n.AppStrings,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
 ) {
     val paper = rememberResolvedPaper(note.colorIndex)
     val styles = appTextStyles()
@@ -652,6 +834,21 @@ private fun NoteCard(
         colors = appCardColors(color = paper.background, contentColor = paper.content),
     ) {
         Row(verticalAlignment = Alignment.Top) {
+            if (selectionMode) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 2.dp, end = 12.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) paper.accent else androidx.compose.ui.graphics.Color.Transparent)
+                        .border(2.dp, if (selected) paper.accent else paper.secondary.copy(alpha = 0.5f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        AppIcon(imageVector = AppIcons.Check, contentDescription = null, tint = paper.background, modifier = Modifier.size(14.dp))
+                    }
+                }
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (note.isPinned && !note.isDeleted) {

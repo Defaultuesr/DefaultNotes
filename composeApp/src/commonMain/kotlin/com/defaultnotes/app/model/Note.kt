@@ -51,6 +51,7 @@ data class Note(
     val format: NoteFormat = NoteFormat.MARKDOWN,
     val tags: List<String> = emptyList(),
     val office: OfficeDocument? = null,
+    val revisions: List<NoteRevision> = emptyList(),
 ) {
     val isDeleted: Boolean get() = deletedAt != null
 
@@ -90,6 +91,9 @@ data class AppSettings(
     val defaultFormat: NoteFormat = NoteFormat.MARKDOWN,
     val uiStyle: Int = 0, // 0 = Miuix, 1 = Material 3
     val language: String = "system", // system / zh-CN / zh-TW / en / ja / ko / es
+    val pinHash: String = "",
+    val pinSalt: String = "",
+    val autoCleanTrash: Boolean = false,
 )
 
 @Serializable

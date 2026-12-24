@@ -2,12 +2,15 @@ package com.defaultnotes.app.model
 
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.round
+import kotlin.math.sqrt
 
 /**
  * Small, dependency-free spreadsheet formula evaluator for commonMain.
  * Supports: + - * /, parentheses, unary minus, cell refs (A1, $B$2),
- * ranges (A1:C5) inside functions, and SUM / AVERAGE / MIN / MAX / COUNT.
+ * ranges (A1:C5) inside functions, comparisons (>, >=, <, <=, =, <>, !=),
+ * and SUM / AVERAGE / MIN / MAX / COUNT / COUNTA / IF / MEDIAN / PRODUCT / ABS / ROUND / SQRT / POWER.
  */
 class FormulaException(val code: String) : Exception(code)
 
@@ -16,7 +19,7 @@ private sealed class Expr {
     data class Ref(val col: Int, val row: Int) : Expr()
     data class RangeRef(val c1: Int, val r1: Int, val c2: Int, val r2: Int) : Expr()
     data class Unary(val op: Char, val child: Expr) : Expr()
-    data class Binary(val op: Char, val left: Expr, val right: Expr) : Expr()
+    data class Binary(val op: String, val left: Expr, val right: Expr) : Expr()
     data class Func(val name: String, val args: List<Expr>) : Expr()
 }
 
@@ -24,7 +27,7 @@ private class Parser(private val input: String) {
     private var pos = 0
 
     fun parse(): Expr {
-        val expr = parseAddSub()
+        val expr = parseComparison()
         skipSpaces()
         if (pos < input.length) throw FormulaException("#ERR!")
         return expr
@@ -39,13 +42,31 @@ private class Parser(private val input: String) {
         return input.getOrNull(pos)
     }
 
+    private fun parseComparison(): Expr {
+        var left = parseAddSub()
+        while (true) {
+            val ch = peek() ?: break
+            if (ch != '>' && ch != '<' && ch != '=' && ch != '!') break
+            pos++
+            val op = when {
+                ch == '!' && peek() == '=' -> { pos++; "!=" }
+                ch == '<' && peek() == '>' -> { pos++; "<>" }
+                (ch == '>' || ch == '<') && peek() == '=' -> { pos++; "${ch}=" }
+                ch == '!' -> throw FormulaException("#ERR!")
+                else -> ch.toString()
+            }
+            left = Expr.Binary(op, left, parseAddSub())
+        }
+        return left
+    }
+
     private fun parseAddSub(): Expr {
         var left = parseMulDiv()
         while (true) {
             val ch = peek() ?: break
             if (ch != '+' && ch != '-') break
             pos++
-            left = Expr.Binary(ch, left, parseMulDiv())
+            left = Expr.Binary(ch.toString(), left, parseMulDiv())
         }
         return left
     }
@@ -56,7 +77,7 @@ private class Parser(private val input: String) {
             val ch = peek() ?: break
             if (ch != '*' && ch != '/') break
             pos++
-            left = Expr.Binary(ch, left, parseUnary())
+            left = Expr.Binary(ch.toString(), left, parseUnary())
         }
         return left
     }
@@ -88,7 +109,7 @@ private class Parser(private val input: String) {
                 val args = mutableListOf<Expr>()
                 if (peek() != ')') {
                     while (true) {
-                        args += parseAddSub()
+                        args += parseComparison()
                         when (peek()) {
                             ',' -> pos++
                             ')' -> {
@@ -196,7 +217,7 @@ private class Evaluator(private val sheet: SheetData) {
             try {
                 val v = evalNum(Parser(raw.substring(1)).parse(), depth + 1)
                 cache[key] = v
-                v
+                return v
             } catch (e: FormulaException) {
                 cache[key] = null
                 throw e
@@ -225,10 +246,16 @@ private class Evaluator(private val sheet: SheetData) {
             val l = evalNum(expr.left, depth)
             val r = evalNum(expr.right, depth)
             when (expr.op) {
-                '+' -> l + r
-                '-' -> l - r
-                '*' -> l * r
-                '/' -> if (r == 0.0) throw FormulaException("#DIV/0!") else l / r
+                "+" -> l + r
+                "-" -> l - r
+                "*" -> l * r
+                "/" -> if (r == 0.0) throw FormulaException("#DIV/0!") else l / r
+                ">" -> if (l > r) 1.0 else 0.0
+                ">=" -> if (l >= r) 1.0 else 0.0
+                "<" -> if (l < r) 1.0 else 0.0
+                "<=" -> if (l <= r) 1.0 else 0.0
+                "=" -> if (l == r) 1.0 else 0.0
+                "!=", "<>" -> if (l != r) 1.0 else 0.0
                 else -> throw FormulaException("#ERR!")
             }
         }
@@ -252,8 +279,31 @@ private class Evaluator(private val sheet: SheetData) {
         else -> listOf(evalNum(arg, depth))
     }
 
+    private fun countNonEmpty(arg: Expr, depth: Int): Int = when (arg) {
+        is Expr.RangeRef -> {
+            var n = 0
+            for (r in arg.r1..arg.r2) {
+                for (c in arg.c1..arg.c2) {
+                    val raw = sheet.rows.getOrNull(r)?.getOrNull(c).orEmpty()
+                    if (raw.isNotBlank()) n++
+                }
+            }
+            n
+        }
+        else -> { evalNum(arg, depth); 1 }
+    }
+
     private fun evalFunc(func: Expr.Func, depth: Int): Double {
         if (depth > 64) throw FormulaException("#ERR!")
+        if (func.name == "IF") {
+            if (func.args.size !in 2..3) throw FormulaException("#ERR!")
+            val cond = evalNum(func.args[0], depth)
+            return when {
+                cond != 0.0 -> evalNum(func.args[1], depth)
+                func.args.size == 3 -> evalNum(func.args[2], depth)
+                else -> 0.0
+            }
+        }
         val values = func.args.flatMap { collectNumericValues(it, depth, true) }
         return when (func.name) {
             "SUM" -> values.sum()
@@ -261,6 +311,29 @@ private class Evaluator(private val sheet: SheetData) {
             "MIN" -> if (values.isEmpty()) 0.0 else values.minOrNull()!!
             "MAX" -> if (values.isEmpty()) 0.0 else values.maxOrNull()!!
             "COUNT" -> values.size.toDouble()
+            "COUNTA" -> func.args.sumOf { countNonEmpty(it, depth) }.toDouble()
+            "PRODUCT" -> if (values.isEmpty()) 0.0 else values.fold(1.0) { acc, v -> acc * v }
+            "MEDIAN" -> {
+                if (values.isEmpty()) throw FormulaException("#NUM!")
+                val sorted = values.sorted()
+                val mid = sorted.size / 2
+                if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2.0
+            }
+            "ABS" -> abs(values.firstOrNull() ?: throw FormulaException("#ERR!"))
+            "SQRT" -> {
+                val v = values.firstOrNull() ?: throw FormulaException("#ERR!")
+                if (v < 0.0) throw FormulaException("#NUM!") else sqrt(v)
+            }
+            "ROUND" -> {
+                val v = values.firstOrNull() ?: throw FormulaException("#ERR!")
+                val digits = values.getOrElse(1) { 0.0 }.toInt().coerceIn(-12, 12)
+                val factor = 10.0.pow(digits)
+                round(v * factor) / factor
+            }
+            "POWER", "POW" -> {
+                if (values.size < 2) throw FormulaException("#ERR!")
+                values[0].pow(values[1])
+            }
             else -> throw FormulaException("#NAME?")
         }
     }
@@ -370,4 +443,40 @@ fun parseCsvText(text: String): List<List<String>> {
     }
     // Drop trailing completely blank rows
     return rows.dropLastWhile { row -> row.all { it.isBlank() } }
+}
+
+
+/** Aggregated numeric statistics across all non-empty cells (evaluates formulas). */
+data class SheetSummary(
+    val sum: String,
+    val average: String,
+    val count: Int,
+    val min: String,
+    val max: String,
+)
+
+fun summarizeSheetNumbers(sheet: SheetData): SheetSummary {
+    val numbers = mutableListOf<Double>()
+    for (r in sheet.rows.indices) {
+        val row = sheet.rows[r]
+        for (c in row.indices) {
+            val raw = row[c]
+            if (raw.isBlank()) continue
+            val v = if (raw.trim().startsWith("=")) {
+                evaluateCellValue(sheet, r, c).toDoubleOrNull()
+            } else {
+                raw.trim().toDoubleOrNull()
+            }
+            if (v != null && !v.isNaN() && !v.isInfinite()) numbers.add(v)
+        }
+    }
+    if (numbers.isEmpty()) return SheetSummary("0", "0", 0, "0", "0")
+    val sum = numbers.sum()
+    return SheetSummary(
+        sum = formatNumber(sum),
+        average = formatNumber(sum / numbers.size),
+        count = numbers.size,
+        min = formatNumber(numbers.min()),
+        max = formatNumber(numbers.max()),
+    )
 }

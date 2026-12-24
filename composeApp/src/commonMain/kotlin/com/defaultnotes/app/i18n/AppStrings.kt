@@ -315,6 +315,55 @@ data class AppStringsB(
     val exportLabelTags: String,
     val exportLabelCategory: String,
     val exportLabelUpdated: String,
+    val tableToolLabel: String,
+    val linkToolLabel: String,
+    val insertTableTitle: String,
+    val tableColsLabel: String,
+    val tableRowsLabel: String,
+    val insertBtn: String,
+    val backlinksTitle: String,
+    val backlinksEmpty: String,
+    val backlinksCountSummary: String,
+    val historyTitle: String,
+    val historyEmpty: String,
+    val historyRestoreBtn: String,
+    val historyRestoredMsg: String,
+    val versionItemSummary: String,
+    val saveSnapshotBtn: String,
+    val snapshotSavedMsg: String,
+    val selectModeLabel: String,
+    val selectedCountLabel: String,
+    val selectAllLabel: String,
+    val batchFavorite: String,
+    val batchTagBtn: String,
+    val batchCategoryBtn: String,
+    val batchShareBtn: String,
+    val batchUpdatedMsg: String,
+    val batchTagTitle: String,
+    val chooseCategoryTitle: String,
+    val pinLockSection: String,
+    val pinLockTitle: String,
+    val pinLockEnabledSummary: String,
+    val pinLockDisabledSummary: String,
+    val pinSetBtn: String,
+    val pinChangeBtn: String,
+    val pinDisableBtn: String,
+    val pinInputLabel: String,
+    val pinConfirmLabel: String,
+    val pinOldLabel: String,
+    val pinMismatchMsg: String,
+    val pinWrongMsg: String,
+    val pinEnabledMsg: String,
+    val pinChangedMsg: String,
+    val pinDisabledMsg: String,
+    val unlockTitle: String,
+    val unlockHint: String,
+    val unlockBtn: String,
+    val autoCleanTrashTitle: String,
+    val autoCleanTrashSummary: String,
+    val sheetSummaryLabel: String,
+    val newFormulaHint: String,
+    val linkInsertSummary: String,
 )
 
 data class AppStrings(
@@ -599,5 +648,55 @@ data class AppStrings(
     val exportLabelTags: String get() = b.exportLabelTags
     val exportLabelCategory: String get() = b.exportLabelCategory
     val exportLabelUpdated: String get() = b.exportLabelUpdated
+
+    val tableToolLabel: String get() = b.tableToolLabel
+    val linkToolLabel: String get() = b.linkToolLabel
+    val insertTableTitle: String get() = b.insertTableTitle
+    val tableColsLabel: String get() = b.tableColsLabel
+    val tableRowsLabel: String get() = b.tableRowsLabel
+    val insertBtn: String get() = b.insertBtn
+    val backlinksTitle: String get() = b.backlinksTitle
+    val backlinksEmpty: String get() = b.backlinksEmpty
+    val backlinksCountSummary: String get() = b.backlinksCountSummary
+    val historyTitle: String get() = b.historyTitle
+    val historyEmpty: String get() = b.historyEmpty
+    val historyRestoreBtn: String get() = b.historyRestoreBtn
+    val historyRestoredMsg: String get() = b.historyRestoredMsg
+    val versionItemSummary: String get() = b.versionItemSummary
+    val saveSnapshotBtn: String get() = b.saveSnapshotBtn
+    val snapshotSavedMsg: String get() = b.snapshotSavedMsg
+    val selectModeLabel: String get() = b.selectModeLabel
+    val selectedCountLabel: String get() = b.selectedCountLabel
+    val selectAllLabel: String get() = b.selectAllLabel
+    val batchFavorite: String get() = b.batchFavorite
+    val batchTagBtn: String get() = b.batchTagBtn
+    val batchCategoryBtn: String get() = b.batchCategoryBtn
+    val batchShareBtn: String get() = b.batchShareBtn
+    val batchUpdatedMsg: String get() = b.batchUpdatedMsg
+    val batchTagTitle: String get() = b.batchTagTitle
+    val chooseCategoryTitle: String get() = b.chooseCategoryTitle
+    val pinLockSection: String get() = b.pinLockSection
+    val pinLockTitle: String get() = b.pinLockTitle
+    val pinLockEnabledSummary: String get() = b.pinLockEnabledSummary
+    val pinLockDisabledSummary: String get() = b.pinLockDisabledSummary
+    val pinSetBtn: String get() = b.pinSetBtn
+    val pinChangeBtn: String get() = b.pinChangeBtn
+    val pinDisableBtn: String get() = b.pinDisableBtn
+    val pinInputLabel: String get() = b.pinInputLabel
+    val pinConfirmLabel: String get() = b.pinConfirmLabel
+    val pinOldLabel: String get() = b.pinOldLabel
+    val pinMismatchMsg: String get() = b.pinMismatchMsg
+    val pinWrongMsg: String get() = b.pinWrongMsg
+    val pinEnabledMsg: String get() = b.pinEnabledMsg
+    val pinChangedMsg: String get() = b.pinChangedMsg
+    val pinDisabledMsg: String get() = b.pinDisabledMsg
+    val unlockTitle: String get() = b.unlockTitle
+    val unlockHint: String get() = b.unlockHint
+    val unlockBtn: String get() = b.unlockBtn
+    val autoCleanTrashTitle: String get() = b.autoCleanTrashTitle
+    val autoCleanTrashSummary: String get() = b.autoCleanTrashSummary
+    val sheetSummaryLabel: String get() = b.sheetSummaryLabel
+    val newFormulaHint: String get() = b.newFormulaHint
+    val linkInsertSummary: String get() = b.linkInsertSummary
 }
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,6 +68,10 @@ import com.defaultnotes.app.model.fontScaleFactor
 import com.defaultnotes.app.model.isTaskDone
 import com.defaultnotes.app.model.isTaskLine
 import com.defaultnotes.app.model.toggleTaskLine
+import com.defaultnotes.app.model.NoteRevision
+import com.defaultnotes.app.model.appendRevision
+import com.defaultnotes.app.model.extractWikiLinks
+import com.defaultnotes.app.model.restoreRevision
 import kotlinx.coroutines.delay
 
 @Suppress("DEPRECATION")
@@ -82,6 +87,9 @@ fun EditorScreen(
     onDuplicate: (Note) -> Unit,
     onBack: () -> Unit,
     initialPreview: Boolean = false,
+    allNotes: List<Note> = emptyList(),
+    onOpenNoteById: ((String) -> Unit)? = null,
+    onOpenWikiLink: ((String) -> Unit)? = null,
 ) {
     val palette = appColors()
     val styles = appTextStyles()
@@ -108,6 +116,9 @@ fun EditorScreen(
     var tagInput by remember { mutableStateOf("") }
     var savedAt by remember { mutableStateOf(0L) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var revisions by remember { mutableStateOf(existing?.revisions ?: emptyList()) }
+    var showHistoryDialog by remember { mutableStateOf(false) }
+    var expandedRevAt by remember { mutableStateOf<Long?>(null) }
 
     val content = contentValue.text
     val charCount = remember(content) { content.count { !it.isWhitespace() } }
@@ -137,6 +148,7 @@ fun EditorScreen(
         category = category,
         format = format,
         tags = tags,
+        revisions = revisions,
     )
 
     fun finish() {
@@ -196,7 +208,9 @@ fun EditorScreen(
     LaunchedEffect(title, content, isFavorite, isPinned, colorIndex, category, format, tags) {
         if (title.isBlank() && content.isBlank()) return@LaunchedEffect
         delay(700)
-        onSave(buildNote())
+        val snap = appendRevision(buildNote(), currentTimeMillis())
+        revisions = snap.revisions
+        onSave(snap)
         savedAt = currentTimeMillis()
     }
 
@@ -435,6 +449,8 @@ fun EditorScreen(
                         EditorTool(strings.toolCodeBlock) { wrapSelection("```\n", "\n```") }
                         EditorTool(strings.toolDivider) { appendLine("---") }
                         EditorTool(strings.toolLink) { wrapSelection("[", "](https://)") }
+                        EditorTool(strings.tableToolLabel) { appendLine("| A | B |\n| --- | --- |\n| 1 | 2 |") }
+                        EditorTool(strings.linkToolLabel) { wrapSelection("[[", "]]") }
                     }
                 }
 
@@ -489,6 +505,7 @@ fun EditorScreen(
                         format = format,
                         fontScale = scale,
                         paper = paper,
+                        onOpenWikiLink = onOpenWikiLink,
                         onToggleTask = { lineIndex ->
                             val newText = toggleTaskLine(contentValue.text, lineIndex)
                             contentValue = TextFieldValue(newText, TextRange(newText.length))
@@ -512,6 +529,40 @@ fun EditorScreen(
                         lineHeight = baseSize * 1.6f,
                     ),
                 )
+            }
+
+            val backlinks = remember(allNotes, title, noteId) {
+                val t = title.trim()
+                if (t.isEmpty()) emptyList()
+                else allNotes.filter { other ->
+                    other.id != noteId && !other.isDeleted && other.format != NoteFormat.PLAIN &&
+                        extractWikiLinks(other.content).any { link -> link.equals(t, ignoreCase = true) }
+                }
+            }
+            if (format != NoteFormat.PLAIN) {
+                Spacer(Modifier.height(14.dp))
+                AppCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+                    AppText(
+                        text = strings.backlinksTitle + " · " + tr(strings.backlinksCountSummary, backlinks.size),
+                        style = styles.title4,
+                        color = palette.onSurface,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    if (backlinks.isEmpty()) {
+                        AppText(text = strings.backlinksEmpty, style = styles.footnote2, color = palette.onSurfaceVariant)
+                    } else {
+                        backlinks.take(8).forEach { linked ->
+                            AppTextButton(
+                                text = "↗ " + linked.displayTitle,
+                                onClick = {
+                                    onSave(buildNote())
+                                    onOpenNoteById?.invoke(linked.id)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(20.dp))
@@ -568,6 +619,18 @@ fun EditorScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                AppButton(
+                    onClick = {
+                        showMoreDialog = false
+                        expandedRevAt = null
+                        showHistoryDialog = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    AppIcon(AppIcons.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    AppText(strings.historyTitle)
+                }
                 AppButton(
                     onClick = {
                         showMoreDialog = false
@@ -649,6 +712,88 @@ fun EditorScreen(
                         AppText(strings.add)
                     }
                 }
+            }
+        }
+
+        AppDialog(
+            show = showHistoryDialog,
+            title = strings.historyTitle,
+            summary = existing?.displayTitle,
+            onDismissRequest = { showHistoryDialog = false },
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                AppButton(
+                    onClick = {
+                        val now = currentTimeMillis()
+                        val snap = appendRevision(buildNote(), now, force = true)
+                        revisions = snap.revisions
+                        onSave(snap)
+                        expandedRevAt = now
+                        notice = strings.snapshotSavedMsg
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    AppText(strings.saveSnapshotBtn)
+                }
+                Spacer(Modifier.height(10.dp))
+                if (revisions.isEmpty()) {
+                    AppText(text = strings.historyEmpty, style = styles.body2, color = palette.onSurfaceVariant)
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 340.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        revisions.asReversed().forEach { rev ->
+                            val isOpen = expandedRevAt == rev.savedAt
+                            AppCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 16.dp,
+                                onClick = { expandedRevAt = if (isOpen) null else rev.savedAt },
+                                contentPadding = PaddingValues(12.dp),
+                            ) {
+                                AppText(
+                                    text = platformFormatTime(rev.savedAt) + " · " + tr(strings.versionItemSummary, rev.content.count { ch -> !ch.isWhitespace() }),
+                                    style = styles.footnote1,
+                                    color = palette.primary,
+                                )
+                                AppText(
+                                    text = if (isOpen) rev.content.ifBlank { rev.title } else (rev.title.ifBlank { rev.content }.take(60)),
+                                    style = styles.body2,
+                                    color = palette.onSurface,
+                                    maxLines = if (isOpen) 12 else 1,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                                if (isOpen) {
+                                    Spacer(Modifier.height(8.dp))
+                                    AppButton(
+                                        onClick = {
+                                            val restored = restoreRevision(buildNote(), rev, currentTimeMillis())
+                                            revisions = restored.revisions
+                                            title = restored.title
+                                            contentValue = TextFieldValue(restored.content, TextRange(restored.content.length))
+                                            onSave(restored)
+                                            showHistoryDialog = false
+                                            notice = strings.historyRestoredMsg
+                                        },
+                                        primary = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        AppText(strings.historyRestoreBtn)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                AppTextButton(
+                    text = strings.back,
+                    onClick = { showHistoryDialog = false },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 

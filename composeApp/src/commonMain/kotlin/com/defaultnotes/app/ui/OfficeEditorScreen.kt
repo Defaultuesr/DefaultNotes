@@ -53,6 +53,7 @@ import com.defaultnotes.app.i18n.paragraphStyleLabel
 import com.defaultnotes.app.i18n.tr
 import com.defaultnotes.app.model.PptxAccentColors
 import com.defaultnotes.app.model.evaluateCellValue
+import com.defaultnotes.app.model.summarizeSheetNumbers
 import com.defaultnotes.app.data.currentTimeMillis
 import com.defaultnotes.app.data.newId
 import com.defaultnotes.app.data.platformFormatTime
@@ -887,6 +888,20 @@ private fun ExcelWorkspace(
                 text = tr(strings.formulaHint, evaluateCellValue(sheet, selectedRow, selectedCol)),
                 style = styles.footnote2,
                 color = palette.primary,
+            )
+        }
+        run {
+            val summary = remember(sheet) { summarizeSheetNumbers(sheet) }
+            Spacer(Modifier.height(4.dp))
+            AppText(
+                text = tr(strings.sheetSummaryLabel, summary.sum, summary.average, summary.count, summary.max, summary.min),
+                style = styles.footnote2,
+                color = palette.onSurfaceVariant,
+            )
+            AppText(
+                text = strings.newFormulaHint,
+                style = styles.footnote2,
+                color = palette.onSurfaceVariant.copy(alpha = 0.8f),
             )
         }
         Spacer(Modifier.height(8.dp))

@@ -81,6 +81,9 @@ private fun inlineToHtml(text: String): String {
     result = Regex("""__([^_]+)__""").replace(result) { "<strong>${it.groupValues[1]}</strong>" }
     result = Regex("""~~([^~]+)~~""").replace(result) { "<del>${it.groupValues[1]}</del>" }
     result = Regex("""\*([^*\n]+)\*""").replace(result) { "<em>${it.groupValues[1]}</em>" }
+    result = Regex("""\[\[([^\[\]|]+)(?:\|([^\[\]]+))?]]""").replace(result) { m ->
+        "<span class=\"wiki-link\" style=\"color:#b56700;font-weight:600\">${m.groupValues[2].ifBlank { m.groupValues[1] }}</span>"
+    }
     result = Regex("""_([^_\n]+)_""").replace(result) { "<em>${it.groupValues[1]}</em>" }
     return result
 }
@@ -109,6 +112,17 @@ fun markdownToHtml(content: String): String = buildString {
                 append("<blockquote>").append(inlineToHtml(block.text).replace("\n", "<br>\n")).append("</blockquote>\n")
             is MdBlock.Code ->
                 append("<pre><code>").append(escapeHtml(block.code)).append("</code></pre>\n")
+            is MdBlock.Table -> {
+                append("<table border=\"1\" cellspacing=\"0\" cellpadding=\"6\" style=\"border-collapse:collapse\"><thead><tr>")
+                block.headers.forEach { h -> append("<th>").append(inlineToHtml(h)).append("</th>") }
+                append("</tr></thead><tbody>")
+                block.rows.forEach { row ->
+                    append("<tr>")
+                    row.forEach { cell -> append("<td>").append(inlineToHtml(cell)).append("</td>") }
+                    append("</tr>")
+                }
+                append("</tbody></table>\n")
+            }
             MdBlock.Divider -> append("<hr>\n")
         }
     }

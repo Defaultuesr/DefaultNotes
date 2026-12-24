@@ -3,6 +3,7 @@ package com.defaultnotes.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,12 +30,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.defaultnotes.app.model.MdBlock
 import com.defaultnotes.app.model.NoteFormat
@@ -72,6 +79,30 @@ private fun AnnotatedString.Builder.appendInlineText(
     while (index < text.length) {
         val char = text[index]
         when {
+            char == '[' && text.startsWith("[[", index) -> {
+                val close = text.indexOf("]]", index + 2)
+                if (close > index + 2) {
+                    flush()
+                    val inner = text.substring(index + 2, close)
+                    val parts = inner.split('|', limit = 2)
+                    val target = parts[0].trim()
+                    val label = if (parts.size == 2) parts[1].trim() else target
+                    if (target.isNotEmpty() && label.isNotEmpty()) {
+                        pushStringAnnotation(tag = "WIKI", annotation = target)
+                        pushStyle(style.merge(SpanStyle(color = palette.link, textDecoration = TextDecoration.Underline, fontWeight = FontWeight.Medium)))
+                        append(label)
+                        pop()
+                        pop()
+                    } else {
+                        plain.append(text.substring(index, close + 2))
+                    }
+                    index = close + 2
+                } else {
+                    plain.append(char)
+                    index++
+                }
+            }
+
             char == '`' -> {
                 val end = text.indexOf('`', index + 1)
                 if (end > index) {
@@ -174,6 +205,46 @@ private fun AnnotatedString.Builder.appendInlineText(
     flush()
 }
 
+
+@Composable
+private fun WikiAwareText(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    color: Color,
+    paper: ResolvedPaper,
+    palette: InlinePalette,
+    onOpenWikiLink: ((String) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    if (onOpenWikiLink == null || !text.contains("[[")) {
+        Text(
+            text = buildInline(text, SpanStyle(color = color), palette),
+            style = style,
+            color = color,
+            modifier = modifier,
+        )
+        return
+    }
+    val annotated = remember(text, color, palette) {
+        buildInline(text, SpanStyle(color = color), palette)
+    }
+    var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    androidx.compose.material3.Text(
+        text = annotated,
+        style = style,
+        color = color,
+        modifier = modifier.pointerInput(annotated) {
+            detectTapGestures { pos ->
+                val layout = layoutResult ?: return@detectTapGestures
+                val offset = layout.getOffsetForPosition(pos)
+                val annotations = annotated.getStringAnnotations("WIKI", offset, offset)
+                annotations.firstOrNull()?.let { onOpenWikiLink(it.item) }
+            }
+        },
+        onTextLayout = { layoutResult = it },
+    )
+}
+
 @Composable
 fun MarkdownContent(
     content: String,
@@ -182,6 +253,7 @@ fun MarkdownContent(
     paper: ResolvedPaper,
     modifier: Modifier = Modifier,
     onToggleTask: ((Int) -> Unit)? = null,
+    onOpenWikiLink: ((String) -> Unit)? = null,
 ) {
     val baseSize = (MiuixTheme.textStyles.paragraph.fontSize.value * fontScale).sp
     val palette = remember(paper) {
@@ -261,13 +333,16 @@ fun MarkdownContent(
                 }
 
                 is MdBlock.Paragraph -> {
-                    Text(
-                        text = buildInline(block.text, SpanStyle(color = paper.content), palette),
+                    WikiAwareText(
+                        text = block.text,
                         style = MiuixTheme.textStyles.paragraph.copy(
                             fontSize = baseSize,
                             lineHeight = baseSize * 1.65f,
                         ),
                         color = paper.content,
+                        paper = paper,
+                        palette = palette,
+                        onOpenWikiLink = onOpenWikiLink,
                     )
                 }
 
@@ -425,10 +500,109 @@ fun MarkdownContent(
                     }
                 }
 
+                is MdBlock.Table -> {
+                    val cellWidth = 132.dp
+                    val cols = block.headers.size
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .border(1.dp, paper.secondary.copy(alpha = 0.22f), RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(10.dp)),
+                    ) {
+                        Column {
+                            Row(modifier = Modifier.background(paper.content.copy(alpha = 0.08f))) {
+                                for (c in 0 until cols) {
+                                    TableCell(
+                                        text = block.headers[c],
+                                        width = cellWidth,
+                                        align = block.alignments.getOrElse(c) { 0 },
+                                        fontSize = baseSize * 0.92f,
+                                        color = paper.content,
+                                        paper = paper,
+                                        palette = palette,
+                                        bold = true,
+                                        onOpenWikiLink = onOpenWikiLink,
+                                    )
+                                }
+                            }
+                            block.rows.forEachIndexed { rIdx, row ->
+                                Row(
+                                    modifier = Modifier
+                                        .background(if (rIdx % 2 == 1) paper.content.copy(alpha = 0.035f) else Color.Transparent),
+                                ) {
+                                    for (c in 0 until cols) {
+                                        TableCell(
+                                            text = row.getOrElse(c) { "" },
+                                            width = cellWidth,
+                                            align = block.alignments.getOrElse(c) { 0 },
+                                            fontSize = baseSize * 0.92f,
+                                            color = paper.content,
+                                            paper = paper,
+                                            palette = palette,
+                                            bold = false,
+                                            onOpenWikiLink = onOpenWikiLink,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 MdBlock.Divider -> {
                     HorizontalDivider(color = paper.secondary.copy(alpha = 0.2f))
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun TableCell(
+    text: String,
+    width: androidx.compose.ui.unit.Dp,
+    align: Int,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    color: Color,
+    paper: ResolvedPaper,
+    palette: InlinePalette,
+    bold: Boolean,
+    onOpenWikiLink: ((String) -> Unit)?,
+) {
+    Box(
+        modifier = Modifier
+            .width(width)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+    ) {
+        val textStyle = MiuixTheme.textStyles.paragraph.copy(
+            fontSize = fontSize,
+            lineHeight = fontSize * 1.4f,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            textAlign = when (align) {
+                1 -> TextAlign.Center
+                2 -> TextAlign.Right
+                else -> TextAlign.Left
+            },
+        )
+        if (onOpenWikiLink == null || !text.contains("[[")) {
+            Text(
+                text = buildInline(text, SpanStyle(color = color, fontWeight = textStyle.fontWeight), palette),
+                style = textStyle,
+                color = color,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            WikiAwareText(
+                text = text,
+                style = textStyle,
+                color = color,
+                paper = paper,
+                palette = palette,
+                onOpenWikiLink = onOpenWikiLink,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

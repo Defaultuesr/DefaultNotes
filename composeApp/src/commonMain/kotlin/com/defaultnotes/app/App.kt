@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,9 +33,12 @@ import com.defaultnotes.app.model.isTaskLine
 import com.defaultnotes.app.model.normalizeOfficeDocument
 import com.defaultnotes.app.model.officeToPlainText
 import com.defaultnotes.app.model.parseBackup
+import com.defaultnotes.app.model.findNoteByWikiTitle
+import com.defaultnotes.app.model.purgeExpiredTrash
 import com.defaultnotes.app.ui.AppTheme
 import com.defaultnotes.app.ui.EditorScreen
 import com.defaultnotes.app.ui.HomeScreen
+import com.defaultnotes.app.ui.PinUnlockScreen
 import com.defaultnotes.app.ui.OfficeEditorScreen
 import com.defaultnotes.app.ui.SettingsScreen
 import kotlinx.serialization.encodeToString
@@ -83,11 +87,20 @@ fun App(
     ) {
         val localizedStrings = stringsFor(settings)
         CompositionLocalProvider(LocalAppStrings provides localizedStrings) {
-            DefaultNotesRoot(
-                data = data,
-                actions = actions,
-                onDataChange = { data = it },
-            )
+            var unlocked by rememberSaveable { mutableStateOf(data.settings.pinHash.isEmpty()) }
+            if (!unlocked && data.settings.pinHash.isNotEmpty()) {
+                PinUnlockScreen(
+                    expectedHash = data.settings.pinHash,
+                    salt = data.settings.pinSalt,
+                    onUnlocked = { unlocked = true },
+                )
+            } else {
+                DefaultNotesRoot(
+                    data = data,
+                    actions = actions,
+                    onDataChange = { data = it },
+                )
+            }
         }
     }
 }
@@ -99,6 +112,12 @@ private fun DefaultNotesRoot(
     onDataChange: (AppData) -> Unit,
 ) {
     val strings = appStrings()
+    LaunchedEffect(Unit) {
+        if (data.settings.autoCleanTrash) {
+            val cleaned = purgeExpiredTrash(data.notes, currentTimeMillis())
+            if (cleaned.size != data.notes.size) onDataChange(data.copy(notes = cleaned))
+        }
+    }
     var route by rememberSaveable { mutableStateOf("home") }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
@@ -251,6 +270,29 @@ private fun DefaultNotesRoot(
         }
     }
 
+    fun openOrCreateWikiLink(linkTitle: String) {
+        val clean = linkTitle.trim()
+        if (clean.isEmpty()) return
+        val existingNote = findNoteByWikiTitle(data.notes, clean)
+        if (existingNote != null) {
+            route = "editor:${existingNote.id}"
+        } else {
+            val now = currentTimeMillis()
+            val note = Note(
+                id = newId(),
+                title = clean,
+                content = "",
+                createdAt = now,
+                updatedAt = now,
+                colorIndex = 1,
+                category = "未分类",
+                format = NoteFormat.MARKDOWN,
+            )
+            onDataChange(data.copy(notes = data.notes + note))
+            route = "editor:${note.id}"
+        }
+    }
+
     fun createFromTemplate(template: NoteTemplate) {
         val now = currentTimeMillis()
         val note = Note(
@@ -291,6 +333,7 @@ private fun DefaultNotesRoot(
             if (!isNew && existing == null) {
                 LaunchedEffect(rawId) { route = "home" }
             } else {
+                key(route) {
                 val initialFormat = if (isNew) {
                     runCatching { NoteFormat.valueOf(rawId) }.getOrNull()
                 } else {
@@ -323,7 +366,11 @@ private fun DefaultNotesRoot(
                         onDelete = { moveToTrash(it) },
                         onDuplicate = { duplicateNote(it) },
                         onBack = { route = "home" },
+                        allNotes = data.notes,
+                        onOpenNoteById = { id -> route = "editor:$id" },
+                        onOpenWikiLink = { link -> openOrCreateWikiLink(link) },
                     )
+                }
                 }
             }
         }
@@ -344,6 +391,8 @@ private fun DefaultNotesRoot(
                 onDeletePermanently = { deleteNotePermanently(it) },
                 onEmptyTrash = { emptyTrash() },
                 onSortModeChange = { onDataChange(data.copy(settings = data.settings.copy(sortMode = it))) },
+                onBatchNotesChange = { updated -> onDataChange(data.copy(notes = updated)) },
+                onBatchShare = { text -> actions.shareText("DefaultNotes", text) },
             )
         }
     }

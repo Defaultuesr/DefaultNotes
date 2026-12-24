@@ -19,6 +19,16 @@
 
 > 预览图由共享的 Compose Multiplatform 界面离屏渲染生成，与 Android / iOS 运行的是同一套 UI 代码。
 
+## 1.4 新功能
+
+- **Markdown 表格与双向链接**：支持 GFM 表格（左/中/右对齐、横向滚动原生表格渲染、HTML 表格导出）与 `[[笔记标题]]` 双向链接，预览点击即可跳转或自动新建笔记
+- **反向链接面板**：编辑页自动列出所有引用当前笔记标题的笔记，一键跳转
+- **历史版本回溯**：编辑自动快照（间隔节流、每篇上限 20 个版本），支持查看完整内容、手动保存快照与一键恢复（恢复前自动保留当前状态）
+- **首页多选批量管理**：顶栏「多选」进入选择模式，支持全选、批量收藏、批量加标签、批量移动分类、合并分享导出、批量移入回收站 / 恢复 / 彻底删除
+- **应用 PIN 隐私锁**：纯 Kotlin SHA-256 加盐哈希存储 4–8 位数字密码，启动时需数字键盘解锁，设置页可开启 / 修改 / 关闭
+- **Excel 公式与统计增强**：新增 `IF`（惰性分支求值）与 `> >= < <= = <>` 比较运算、`COUNTA`、`MEDIAN`、`PRODUCT`、`ABS`、`ROUND`、`SQRT`、`POWER` 函数，表格编辑页新增全表实时统计栏（求和 / 均值 / 个数 / 最大 / 最小），并修复公式单元格嵌套引用取值问题
+- **回收站自动清理**：可选开启超过 30 天自动彻底删除回收站笔记
+
 ## 1.3 新功能
 
 - **多语言界面**：支持简体中文、繁体中文、English、日本語、한국어、Español 及跟随系统，设置页实时切换
@@ -57,10 +67,10 @@
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | [`DefaultNotes-v1.3.0.apk`](dist/DefaultNotes-v1.3.0.apk) | Release 构建，versionCode 4 / 1.3.0，使用 debug 签名可直接安装（minSdk 24） |
-| iOS | `DefaultNotes-v1.3.0-unsigned.ipa`（见 Release 附件与 CI Artifacts） | 未签名 IPA，由 GitHub Actions 的 macOS 构建环境生成 |
+| Android | [`DefaultNotes-v1.4.0.apk`](dist/DefaultNotes-v1.4.0.apk) | Release 构建，versionCode 5 / 1.4.0，使用 debug 签名可直接安装（minSdk 24） |
+| iOS | `DefaultNotes-v1.4.0-unsigned.ipa`（见 Release 附件与 CI Artifacts） | 未签名 IPA，由 GitHub Actions 的 macOS 构建环境生成 |
 
-历史版本：[v1.2.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.2.0-kmp)、[v1.1.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.1.0-kmp)、[v1.0.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.0.0-kmp)。
+历史版本：[v1.3.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.3.0-kmp)、[v1.2.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.2.0-kmp)、[v1.1.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.1.0-kmp)、[v1.0.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.0.0-kmp)。
 
 > **iOS 安装说明**：该 IPA 未使用 Apple 开发者证书签名，不能直接安装到真机。需要使用自己的证书和描述文件重签名（例如 Xcode 打开工程配置 Team 后运行，或使用 Sideloadly / AltStore 等工具自签）。未签名 IPA 仅用于验证构建产物与后续分发。
 
