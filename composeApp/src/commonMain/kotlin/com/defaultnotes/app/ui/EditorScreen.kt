@@ -68,6 +68,7 @@ import com.defaultnotes.app.model.CustomTemplate
 import com.defaultnotes.app.model.findTextMatches
 import com.defaultnotes.app.model.replaceSingleMatch
 import com.defaultnotes.app.model.replaceAllTextMatches
+import com.defaultnotes.app.model.extractOutline
 import kotlinx.coroutines.delay
 
 @Suppress("DEPRECATION")
@@ -88,6 +89,7 @@ fun EditorScreen(
     onOpenWikiLink: ((String) -> Unit)? = null,
     onSaveCustomTemplate: (CustomTemplate) -> Unit = {},
     onSplitCurrentNote: ((Note) -> Boolean)? = null,
+    categories: List<String> = NoteCategories,
 ) {
     val palette = appColors()
     val styles = appTextStyles()
@@ -121,6 +123,7 @@ fun EditorScreen(
     var findQuery by remember { mutableStateOf("") }
     var replaceInput by remember { mutableStateOf("") }
     var findIndex by remember { mutableIntStateOf(0) }
+    var showOutlineDialog by remember { mutableStateOf(false) }
 
     val content = contentValue.text
     val charCount = remember(content) { content.count { !it.isWhitespace() } }
@@ -331,7 +334,7 @@ fun EditorScreen(
                     color = palette.onSurfaceVariant,
                     modifier = Modifier.widthIn(min = 34.dp),
                 )
-                NoteCategories.forEach { item ->
+                categories.forEach { item ->
                     AppButton(
                         onClick = { category = item },
                         primary = category == item,
@@ -449,6 +452,7 @@ fun EditorScreen(
                     ) {
                         EditorTool("H1") { insertLinePrefix("# ") }
                         EditorTool("H2") { insertLinePrefix("## ") }
+                        EditorTool(strings.outlineToolLabel) { showOutlineDialog = true }
                         EditorTool(strings.toolBold) { wrapSelection("**") }
                         EditorTool(strings.toolItalic) { wrapSelection("*") }
                         EditorTool(strings.toolStrike) { wrapSelection("~~") }
@@ -950,6 +954,50 @@ fun EditorScreen(
                 actions = actions,
                 onDismiss = { showExportDialog = false },
                 onMessage = { notice = it },
+            )
+        }
+    }
+
+    AppDialog(
+        show = showOutlineDialog,
+        title = strings.outlineTitle,
+        summary = strings.outlineToolLabel,
+        onDismissRequest = { showOutlineDialog = false },
+    ) {
+        val outline = remember(content) { extractOutline(content) }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 420.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (outline.isEmpty()) {
+                AppText(text = strings.outlineEmpty, style = styles.body2, color = palette.onSurfaceVariant)
+            } else {
+                outline.forEach { item ->
+                    AppButton(
+                        onClick = {
+                            preview = false
+                            contentValue = TextFieldValue(content, TextRange(item.charOffset))
+                            showOutlineDialog = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 12.dp + 10.dp * (item.level - 1), vertical = 8.dp),
+                    ) {
+                        AppText(
+                            text = item.title,
+                            style = if (item.level <= 2) styles.title4 else styles.body2,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            AppTextButton(
+                text = strings.back,
+                onClick = { showOutlineDialog = false },
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

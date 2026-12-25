@@ -1,6 +1,10 @@
 package com.defaultnotes.app.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
@@ -58,4 +62,29 @@ object AppIcons {
     val Tasks: ImageVector by lazy { MiuixIcons.Symbol.Tasks.toImageVector() }
     val Undo: ImageVector by lazy { MiuixIcons.Symbol.Undo.toImageVector() }
     val Unpin: ImageVector by lazy { MiuixIcons.Symbol.Unpin.toImageVector() }
+    val Stats: ImageVector = ImageVector.Builder(
+        name = "Stats",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(3f, 13f)
+            lineTo(6.5f, 13f)
+            lineTo(6.5f, 20f)
+            lineTo(3f, 20f)
+            close()
+            moveTo(10f, 8f)
+            lineTo(13.5f, 8f)
+            lineTo(13.5f, 20f)
+            lineTo(10f, 20f)
+            close()
+            moveTo(17f, 4f)
+            lineTo(20.5f, 4f)
+            lineTo(20.5f, 20f)
+            lineTo(17f, 20f)
+            close()
+        }
+    }.build()
 }

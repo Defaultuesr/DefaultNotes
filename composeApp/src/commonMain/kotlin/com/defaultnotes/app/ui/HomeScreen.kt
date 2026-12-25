@@ -67,6 +67,11 @@ import com.defaultnotes.app.model.mergeNotesForShare
 import com.defaultnotes.app.model.shouldFavoriteSelection
 import com.defaultnotes.app.model.NoteCategories
 import com.defaultnotes.app.model.CustomTemplate
+import com.defaultnotes.app.model.allCategories
+import com.defaultnotes.app.model.parseAdvancedQuery
+import com.defaultnotes.app.model.isOnThisDayNote
+import com.defaultnotes.app.model.reviewPool
+import com.defaultnotes.app.model.searchNotesAdvanced
 import com.defaultnotes.app.model.taskProgress
 import kotlinx.coroutines.launch
 
@@ -93,6 +98,8 @@ fun HomeScreen(
     customTemplates: List<CustomTemplate> = emptyList(),
     onCreateCustomTemplate: (CustomTemplate) -> Unit = {},
     onDeleteCustomTemplate: (String) -> Unit = {},
+    categories: List<String> = NoteCategories,
+    onOpenStats: () -> Unit = {},
 ) {
     val palette = appColors()
     val styles = appTextStyles()
@@ -106,6 +113,9 @@ fun HomeScreen(
     val query = queryText.trim()
 
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var reviewSeed by rememberSaveable { mutableIntStateOf(0) }
+    var reviewExcludeId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<Note?>(null) }
     var showClearTrashDialog by remember { mutableStateOf(false) }
     var showSortDialog by remember { mutableStateOf(false) }
@@ -139,6 +149,14 @@ fun HomeScreen(
         }
     }
 
+    LaunchedEffect(selectedCategory, categories) {
+        if (selectedCategory != null && selectedCategory !in categories) {
+            selectedCategory = null
+        }
+    }
+
+    val parsedQuery = remember(query) { parseAdvancedQuery(query) }
+    val highlightQuery = if (parsedQuery.isStructured) parsedQuery.terms.joinToString(" ") else query
     val sourceNotes = when (selectedTab) {
         1 -> activeNotes.filter { it.isFavorite }
         2 -> trashNotes
@@ -157,20 +175,31 @@ fun HomeScreen(
     } else {
         formatFilteredNotes
     }
-    val filteredNotes = if (selectedTab != 2 && query.isNotEmpty()) {
-        tagFilteredNotes.filter { note ->
-            val searchable = if (note.office != null && note.format.isOffice) {
-                note.content + "\n" + officeToPlainText(note.format, note.office)
-            } else {
-                note.content
-            }
-            note.title.ifBlank { strings.untitledNote }.contains(query, ignoreCase = true) ||
-                searchable.contains(query, ignoreCase = true) ||
-                note.category.contains(query, ignoreCase = true) ||
-                note.tags.any { it.contains(query, ignoreCase = true) }
-        }
+    val categoryFilteredNotes = if (selectedCategory != null && selectedTab != 2) {
+        tagFilteredNotes.filter { it.category == selectedCategory }
     } else {
         tagFilteredNotes
+    }
+    val filteredNotes = if (selectedTab != 2 && query.isNotEmpty()) {
+        if (parsedQuery.isStructured) {
+            categoryFilteredNotes.filter { note ->
+                searchNotesAdvanced(listOf(note), query, strings.untitledNote).isNotEmpty()
+            }
+        } else {
+            categoryFilteredNotes.filter { note ->
+                val searchable = if (note.office != null && note.format.isOffice) {
+                    note.content + "\n" + officeToPlainText(note.format, note.office)
+                } else {
+                    note.content
+                }
+                note.title.ifBlank { strings.untitledNote }.contains(query, ignoreCase = true) ||
+                    searchable.contains(query, ignoreCase = true) ||
+                    note.category.contains(query, ignoreCase = true) ||
+                    note.tags.any { it.contains(query, ignoreCase = true) }
+            }
+        }
+    } else {
+        categoryFilteredNotes
     }
     val pinnedNotes = if (selectedTab == 2) {
         emptyList()
@@ -204,6 +233,13 @@ fun HomeScreen(
 
     val visibleIds = (pinnedNotes + regularNotes).map { it.id }.toSet()
     val taskStats = remember(notes) { taskProgress(notes) }
+    val reviewNow = currentTimeMillis()
+    val reviewDay = reviewNow / 86_400_000L
+    val reviewCandidates = remember(notes, reviewDay) { reviewPool(notes, reviewNow) }
+    val reviewNote = if (reviewCandidates.isEmpty()) null else {
+        val candidates = reviewCandidates.filter { it.id != reviewExcludeId }.ifEmpty { reviewCandidates }
+        candidates[((reviewSeed % candidates.size) + candidates.size) % candidates.size]
+    }
     fun toggleSelect(id: String) {
         selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
     }
@@ -239,6 +275,9 @@ fun HomeScreen(
                         }
                         AppIconButton(onClick = { showSortDialog = true }) {
                             AppIcon(imageVector = AppIcons.Sort, contentDescription = strings.sort)
+                        }
+                        AppIconButton(onClick = onOpenStats) {
+                            AppIcon(imageVector = AppIcons.Stats, contentDescription = strings.statsTitle)
                         }
                     }
                     if (selectedTab == 2 && trashNotes.isNotEmpty()) {
@@ -383,23 +422,32 @@ fun HomeScreen(
         ) {
             if (searchActive && selectedTab != 2) {
                 item(key = "search-field") {
-                    AppTextField(
-                        value = queryText,
-                        onValueChange = { queryText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = strings.searchFieldLabel,
-                        singleLine = true,
-                        leadingIcon = {
-                            AppIcon(
-                                imageVector = AppIcons.Search,
-                                contentDescription = null,
-                                tint = palette.onSurfaceVariant,
-                                modifier = Modifier
-                                    .padding(start = 10.dp)
-                                    .size(20.dp),
-                            )
-                        },
-                    )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        AppTextField(
+                            value = queryText,
+                            onValueChange = { queryText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = strings.searchFieldLabel,
+                            singleLine = true,
+                            leadingIcon = {
+                                AppIcon(
+                                    imageVector = AppIcons.Search,
+                                    contentDescription = null,
+                                    tint = palette.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .padding(start = 10.dp)
+                                        .size(20.dp),
+                                )
+                            },
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        AppText(
+                            text = strings.searchSyntaxHint,
+                            style = styles.footnote2,
+                            color = palette.onSurfaceVariant,
+                            maxLines = 2,
+                        )
+                    }
                 }
             }
 
@@ -459,6 +507,74 @@ fun HomeScreen(
                 }
             }
 
+            if (selectedTab != 2 && !selectionMode && reviewNote != null) {
+                item(key = "daily-review") {
+                    AppCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 20.dp,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        colors = appCardColors(color = palette.surfaceVariant.copy(alpha = 0.35f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.primary.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AppIcon(
+                                    imageVector = AppIcons.Stats,
+                                    contentDescription = null,
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                AppText(
+                                    text = strings.reviewTitle,
+                                    style = styles.title4,
+                                    color = palette.onSurface,
+                                    maxLines = 1,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                AppText(
+                                    text = localizedTitle(reviewNote, strings),
+                                    style = styles.footnote2,
+                                    color = palette.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                AppText(
+                                    text = if (isOnThisDayNote(reviewNote, reviewNow)) strings.reviewOnThisDay else strings.reviewRandomPick,
+                                    style = styles.footnote2,
+                                    color = palette.primary,
+                                    maxLines = 1,
+                                )
+                            }
+                            AppTextButton(
+                                text = strings.reviewShuffleBtn,
+                                onClick = {
+                                    reviewExcludeId = reviewNote.id
+                                    reviewSeed += 1
+                                },
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            AppButton(
+                                onClick = { onOpenNote(reviewNote) },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                            ) {
+                                AppText(strings.reviewOpenBtn, style = styles.footnote1)
+                            }
+                        }
+                    }
+                }
+            }
+
             if (selectedTab != 2) {
                 item(key = "format-filter") {
                     Row(
@@ -505,12 +621,39 @@ fun HomeScreen(
                 }
             }
 
+            if (selectedTab != 2 && categories.size > 1) {
+                item(key = "category-filter") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TagChip(
+                            label = strings.all,
+                            selected = selectedCategory == null,
+                            onClick = { selectedCategory = null },
+                        )
+                        categories.forEach { cat ->
+                            TagChip(
+                                label = categoryLabel(cat, strings),
+                                selected = selectedCategory == cat,
+                                onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
+                            )
+                        }
+                    }
+                }
+            }
+
             if (filteredNotes.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
                         tab = selectedTab,
                         hasQuery = query.isNotEmpty(),
-                        hasTagFilter = (selectedTag != null && selectedTab != 2) || (formatFilter != 0 && selectedTab != 2),
+                        hasTagFilter = (selectedTag != null && selectedTab != 2) ||
+                            (selectedCategory != null && selectedTab != 2) ||
+                            (formatFilter != 0 && selectedTab != 2),
                         onNewNote = { showCreateDialog = true },
                         onClearSearch = {
                             queryText = ""
@@ -518,6 +661,7 @@ fun HomeScreen(
                         },
                         onClearTag = {
                             selectedTag = null
+                            selectedCategory = null
                             formatFilter = 0
                         },
                     )
@@ -534,7 +678,7 @@ fun HomeScreen(
                         NoteCard(
                             note = note,
                             onClick = { if (selectionMode) toggleSelect(note.id) else onOpenNote(note) },
-                            highlightQuery = query,
+                            highlightQuery = highlightQuery,
                             strings = strings,
                             selectionMode = selectionMode,
                             selected = note.id in selectedIds,
@@ -569,7 +713,7 @@ fun HomeScreen(
                             NoteCard(
                             note = note,
                             onClick = { if (selectionMode) toggleSelect(note.id) else onOpenNote(note) },
-                            highlightQuery = query,
+                            highlightQuery = highlightQuery,
                             strings = strings,
                             selectionMode = selectionMode,
                             selected = note.id in selectedIds,
@@ -865,7 +1009,7 @@ fun HomeScreen(
         onDismissRequest = { showBatchCategoryDialog = false },
     ) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            NoteCategories.forEach { cat ->
+            categories.forEach { cat ->
                 AppButton(
                     onClick = {
                         onBatchNotesChange(batchSetCategory(notes, selectedIds, cat, currentTimeMillis()))

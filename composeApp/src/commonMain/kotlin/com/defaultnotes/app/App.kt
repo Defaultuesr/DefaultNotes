@@ -38,7 +38,9 @@ import com.defaultnotes.app.model.purgeExpiredTrash
 import com.defaultnotes.app.model.mergeNotesIntoSingle
 import com.defaultnotes.app.model.splitNoteByDivider
 import com.defaultnotes.app.model.toggleTaskInNote
+import com.defaultnotes.app.model.allCategories
 import com.defaultnotes.app.ui.AppTheme
+import com.defaultnotes.app.ui.StatsScreen
 import com.defaultnotes.app.ui.EditorScreen
 import com.defaultnotes.app.ui.HomeScreen
 import com.defaultnotes.app.ui.TasksScreen
@@ -317,6 +319,13 @@ private fun DefaultNotesRoot(
     }
 
     when {
+        route == "stats" -> {
+            StatsScreen(
+                notes = data.notes,
+                onBack = { route = "home" },
+            )
+        }
+
         route == "settings" -> {
             SettingsScreen(
                 settings = data.settings,
@@ -328,6 +337,9 @@ private fun DefaultNotesRoot(
                 onImportBackup = { text -> importBackup(text) },
                 onImportOffice = { callback -> launchOfficeImport(callback) },
                 onNotesChange = { onDataChange(data.copy(notes = it)) },
+                customCategories = data.customCategories,
+                onCustomCategoriesChange = { onDataChange(data.copy(customCategories = it)) },
+                onOpenStats = { route = "stats" },
                 onBack = { route = "home" },
             )
         }
@@ -395,19 +407,20 @@ private fun DefaultNotesRoot(
                         onSaveCustomTemplate = { tpl ->
                             onDataChange(data.copy(customTemplates = (data.customTemplates + tpl).takeLast(20)))
                         },
-                        onSplitCurrentNote = { note ->
-                            val now = currentTimeMillis()
-                            val ids = List(16) { newId() }
-                            val parts = splitNoteByDivider(note, now, ids, strings.untitledNote)
-                            if (parts.isEmpty()) {
-                                false
-                            } else {
-                                onDataChange(data.copy(notes = data.notes + parts))
-                                route = "editor:${parts.first().id}"
-                                true
-                            }
-                        },
-                    )
+                            onSplitCurrentNote = { note ->
+                                val now = currentTimeMillis()
+                                val ids = List(16) { newId() }
+                                val parts = splitNoteByDivider(note, now, ids, strings.untitledNote)
+                                if (parts.isEmpty()) {
+                                    false
+                                } else {
+                                    onDataChange(data.copy(notes = data.notes + parts))
+                                    route = "editor:${parts.first().id}"
+                                    true
+                                }
+                            },
+                            categories = allCategories(data.customCategories),
+                        )
                 }
                 }
             }
@@ -458,6 +471,8 @@ private fun DefaultNotesRoot(
                 onDeleteCustomTemplate = { id ->
                     onDataChange(data.copy(customTemplates = data.customTemplates.filterNot { it.id == id }))
                 },
+                categories = allCategories(data.customCategories),
+                onOpenStats = { route = "stats" },
             )
         }
     }

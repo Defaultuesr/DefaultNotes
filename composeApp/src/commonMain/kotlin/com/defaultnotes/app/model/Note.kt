@@ -102,6 +102,7 @@ data class AppData(
     val notes: List<Note> = emptyList(),
     val settings: AppSettings = AppSettings(),
     val customTemplates: List<CustomTemplate> = emptyList(),
+    val customCategories: List<String> = emptyList(),
 )
 
 data class ImportResult(

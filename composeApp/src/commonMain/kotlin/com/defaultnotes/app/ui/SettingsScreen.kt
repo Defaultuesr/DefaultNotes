@@ -39,6 +39,7 @@ import com.defaultnotes.app.data.PlatformActions
 import com.defaultnotes.app.data.currentTimeMillis
 import com.defaultnotes.app.i18n.AppLanguage
 import com.defaultnotes.app.i18n.appStrings
+import com.defaultnotes.app.i18n.categoryLabel
 import com.defaultnotes.app.i18n.languageNativeLabel
 import com.defaultnotes.app.i18n.noteFormatLabel
 import com.defaultnotes.app.i18n.resolveAppLanguage
@@ -51,12 +52,20 @@ import com.defaultnotes.app.model.ImportResult
 import com.defaultnotes.app.model.Note
 import com.defaultnotes.app.model.NoteFormat
 import com.defaultnotes.app.model.TextNoteFormats
-import com.defaultnotes.app.model.collectTagCounts
+import com.defaultnotes.app.model.allCategories
+import com.defaultnotes.app.model.categoryCounts
+import com.defaultnotes.app.model.addCustomCategory
+import com.defaultnotes.app.model.deleteCategoryInNotes
+import com.defaultnotes.app.model.deleteCustomCategory
 import com.defaultnotes.app.model.deleteTagFromNotes
+import com.defaultnotes.app.model.collectTagCounts
+import com.defaultnotes.app.model.normalizeCategoryName
+import com.defaultnotes.app.model.renameCategoryInNotes
+import com.defaultnotes.app.model.renameCustomCategory
 import com.defaultnotes.app.model.renameTagInNotes
 import kotlinx.coroutines.launch
 
-const val APP_VERSION = "1.5.0"
+const val APP_VERSION = "1.6.0"
 const val MIUIX_VERSION = "0.9.5-rc06"
 
 @Composable
@@ -70,6 +79,9 @@ fun SettingsScreen(
     onImportBackup: (String) -> ImportResult,
     onImportOffice: (onMessage: (String) -> Unit) -> Unit,
     onNotesChange: (List<Note>) -> Unit = {},
+    customCategories: List<String> = emptyList(),
+    onCustomCategoriesChange: (List<String>) -> Unit = {},
+    onOpenStats: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val palette = appColors()
@@ -92,6 +104,12 @@ fun SettingsScreen(
     var showClearTrashDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
+    var showCategoryDialog by remember { mutableStateOf(false) }
+    var categoryInput by remember { mutableStateOf("") }
+    var renameCategoryTarget by remember { mutableStateOf<String?>(null) }
+    var pendingDeleteCategory by remember { mutableStateOf<String?>(null) }
+    val categories = remember(customCategories) { allCategories(customCategories) }
+    val catCountMap = remember(notes) { categoryCounts(notes).toMap() }
 
     fun showMessage(message: String) {
         scope.launch {
@@ -421,6 +439,61 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(14.dp))
+            AppSectionTitle(text = strings.categoryManageTitle)
+            AppCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp, contentPadding = PaddingValues(18.dp)) {
+                AppText(text = strings.categoryManageSummary, style = styles.body2, color = palette.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                categories.forEach { cat ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppText(
+                            text = categoryLabel(cat, strings),
+                            style = styles.body2,
+                            color = palette.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        AppText(
+                            text = tr(strings.tagCountLabel, catCountMap[cat] ?: 0),
+                            style = styles.footnote2,
+                            color = palette.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        AppTextButton(
+                            text = strings.categoryRenameBtn,
+                            onClick = {
+                                renameCategoryTarget = cat
+                                categoryInput = cat
+                                showCategoryDialog = true
+                            },
+                        )
+                        if (cat in customCategories) {
+                            AppTextButton(
+                                text = strings.delete,
+                                onClick = { pendingDeleteCategory = cat },
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                AppButton(
+                    onClick = {
+                        renameCategoryTarget = null
+                        categoryInput = ""
+                        showCategoryDialog = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    AppIcon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    AppText(strings.categoryAddBtn)
+                }
+                Spacer(Modifier.height(6.dp))
+                AppText(text = strings.categoryBuiltinHint, style = styles.footnote2, color = palette.onSurfaceVariant)
+            }
+
+            Spacer(Modifier.height(14.dp))
             AppSectionTitle(text = strings.tagManageTitle)
             AppCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp, contentPadding = PaddingValues(18.dp)) {
                 AppText(text = strings.tagManageSummary, style = styles.body2, color = palette.onSurfaceVariant)
@@ -495,6 +568,15 @@ fun SettingsScreen(
                 AppDivider()
                 Spacer(Modifier.height(14.dp))
 
+                ActionRow(
+                    title = strings.statsTitle,
+                    subtitle = strings.statsSummary,
+                    buttonText = strings.statsTitle,
+                    onClick = onOpenStats,
+                )
+                Spacer(Modifier.height(14.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
                 ActionRow(
                     title = strings.importOfficeRowTitle,
                     subtitle = strings.importOfficeRowSubtitle,
@@ -767,6 +849,91 @@ fun SettingsScreen(
                 ) {
                     AppText(strings.confirm)
                 }
+            }
+        }
+    }
+
+    AppDialog(
+        show = showCategoryDialog,
+        title = if (renameCategoryTarget == null) strings.categoryAddDialogTitle else strings.categoryRenameDialogTitle,
+        summary = renameCategoryTarget,
+        onDismissRequest = { showCategoryDialog = false },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AppTextField(
+                value = categoryInput,
+                onValueChange = { categoryInput = it.take(20) },
+                modifier = Modifier.fillMaxWidth(),
+                label = strings.categoryNameLabel,
+                singleLine = true,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppTextButton(
+                    text = strings.cancel,
+                    onClick = { showCategoryDialog = false },
+                    modifier = Modifier.weight(1f),
+                )
+                AppButton(
+                    onClick = {
+                        val clean = normalizeCategoryName(categoryInput)
+                        val old = renameCategoryTarget
+                        if (clean.isEmpty()) {
+                            showCategoryDialog = false
+                        } else if (old == null) {
+                            val next = addCustomCategory(customCategories, clean)
+                            if (next.size == customCategories.size) {
+                                showMessage(strings.categoryExistsMsg)
+                            } else {
+                                onCustomCategoriesChange(next)
+                                showMessage(strings.categoryAddedMsg)
+                            }
+                            showCategoryDialog = false
+                        } else {
+                            onNotesChange(renameCategoryInNotes(notes, old, clean, currentTimeMillis()))
+                            val nextCustom = renameCustomCategory(customCategories, old, clean)
+                            if (nextCustom != customCategories) onCustomCategoriesChange(nextCustom)
+                            showMessage(strings.categoryRenamedMsg)
+                            showCategoryDialog = false
+                        }
+                    },
+                    primary = true,
+                    enabled = normalizeCategoryName(categoryInput).isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    AppText(strings.confirm)
+                }
+            }
+        }
+    }
+
+    AppDialog(
+        show = pendingDeleteCategory != null,
+        title = strings.delete,
+        summary = pendingDeleteCategory?.let { cat ->
+            tr(strings.categoryDeleteDialogSummary, categoryLabel(cat, strings), catCountMap[cat] ?: 0)
+        },
+        onDismissRequest = { pendingDeleteCategory = null },
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppTextButton(
+                text = strings.cancel,
+                onClick = { pendingDeleteCategory = null },
+                modifier = Modifier.weight(1f),
+            )
+            AppButton(
+                onClick = {
+                    pendingDeleteCategory?.let { cat ->
+                        onNotesChange(deleteCategoryInNotes(notes, cat, currentTimeMillis()))
+                        onCustomCategoriesChange(deleteCustomCategory(customCategories, cat))
+                        showMessage(strings.categoryDeletedMsg)
+                    }
+                    pendingDeleteCategory = null
+                },
+                danger = true,
+                modifier = Modifier.weight(1f),
+            ) {
+                AppText(strings.delete)
             }
         }
     }

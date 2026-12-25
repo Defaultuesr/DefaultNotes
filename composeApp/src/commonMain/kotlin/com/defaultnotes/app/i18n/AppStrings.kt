@@ -405,9 +405,48 @@ data class AppStringsB(
     val noTagsYet: String,
 )
 
+data class AppStringsC(
+    val statsTitle: String,
+    val statsSummary: String,
+    val statsTotalNotes: String,
+    val statsTotalWords: String,
+    val statsTasksDone: String,
+    val statsTagsCount: String,
+    val statsAvgWords: String,
+    val statsActivityTitle: String,
+    val statsActivityHint: String,
+    val statsTopTagsTitle: String,
+    val statsCategoriesTitle: String,
+    val statsEmptyActivity: String,
+    val categoryManageTitle: String,
+    val categoryManageSummary: String,
+    val categoryAddBtn: String,
+    val categoryRenameBtn: String,
+    val categoryNameLabel: String,
+    val categoryAddDialogTitle: String,
+    val categoryRenameDialogTitle: String,
+    val categoryDeleteDialogSummary: String,
+    val categoryRenamedMsg: String,
+    val categoryDeletedMsg: String,
+    val categoryAddedMsg: String,
+    val categoryBuiltinHint: String,
+    val categoryExistsMsg: String,
+    val searchSyntaxHint: String,
+    val outlineTitle: String,
+    val outlineEmpty: String,
+    val outlineToolLabel: String,
+    val reviewTitle: String,
+    val reviewOnThisDay: String,
+    val reviewRandomPick: String,
+    val reviewShuffleBtn: String,
+    val reviewOpenBtn: String,
+    val reviewHint: String,
+)
+
 data class AppStrings(
     val a: AppStringsA,
     val b: AppStringsB,
+    val c: AppStringsC,
 ) {
     val navNotes: String get() = a.navNotes
     val navFavorites: String get() = a.navFavorites
@@ -776,5 +815,40 @@ data class AppStrings(
     val tagRenamedMsg: String get() = b.tagRenamedMsg
     val tagDeletedMsg: String get() = b.tagDeletedMsg
     val noTagsYet: String get() = b.noTagsYet
+    val statsTitle: String get() = c.statsTitle
+    val statsSummary: String get() = c.statsSummary
+    val statsTotalNotes: String get() = c.statsTotalNotes
+    val statsTotalWords: String get() = c.statsTotalWords
+    val statsTasksDone: String get() = c.statsTasksDone
+    val statsTagsCount: String get() = c.statsTagsCount
+    val statsAvgWords: String get() = c.statsAvgWords
+    val statsActivityTitle: String get() = c.statsActivityTitle
+    val statsActivityHint: String get() = c.statsActivityHint
+    val statsTopTagsTitle: String get() = c.statsTopTagsTitle
+    val statsCategoriesTitle: String get() = c.statsCategoriesTitle
+    val statsEmptyActivity: String get() = c.statsEmptyActivity
+    val categoryManageTitle: String get() = c.categoryManageTitle
+    val categoryManageSummary: String get() = c.categoryManageSummary
+    val categoryAddBtn: String get() = c.categoryAddBtn
+    val categoryRenameBtn: String get() = c.categoryRenameBtn
+    val categoryNameLabel: String get() = c.categoryNameLabel
+    val categoryAddDialogTitle: String get() = c.categoryAddDialogTitle
+    val categoryRenameDialogTitle: String get() = c.categoryRenameDialogTitle
+    val categoryDeleteDialogSummary: String get() = c.categoryDeleteDialogSummary
+    val categoryRenamedMsg: String get() = c.categoryRenamedMsg
+    val categoryDeletedMsg: String get() = c.categoryDeletedMsg
+    val categoryAddedMsg: String get() = c.categoryAddedMsg
+    val categoryBuiltinHint: String get() = c.categoryBuiltinHint
+    val categoryExistsMsg: String get() = c.categoryExistsMsg
+    val searchSyntaxHint: String get() = c.searchSyntaxHint
+    val outlineTitle: String get() = c.outlineTitle
+    val outlineEmpty: String get() = c.outlineEmpty
+    val outlineToolLabel: String get() = c.outlineToolLabel
+    val reviewTitle: String get() = c.reviewTitle
+    val reviewOnThisDay: String get() = c.reviewOnThisDay
+    val reviewRandomPick: String get() = c.reviewRandomPick
+    val reviewShuffleBtn: String get() = c.reviewShuffleBtn
+    val reviewOpenBtn: String get() = c.reviewOpenBtn
+    val reviewHint: String get() = c.reviewHint
 }
 
