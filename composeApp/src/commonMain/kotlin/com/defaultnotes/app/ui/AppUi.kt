@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
@@ -47,9 +48,17 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
 val LocalUseMaterial3 = staticCompositionLocalOf { false }
+val LocalUiStyle = staticCompositionLocalOf { 0 }
+val LocalAccentColor = staticCompositionLocalOf { 0 }
 
 @Composable
 fun isMaterialUi(): Boolean = LocalUseMaterial3.current
+
+@Composable
+fun isMochiUi(): Boolean = LocalUiStyle.current == 2
+
+@Composable
+fun currentUiStyle(): Int = LocalUiStyle.current
 
 private val M3LightColors = lightColorScheme(
     primary = Color(0xFFB56700),
@@ -107,11 +116,44 @@ val AccentColors: List<Color> = listOf(
 
 fun accentColorAt(index: Int): Color = AccentColors.getOrElse(index) { AccentColors[0] }
 
+fun mochiAppPalette(isDark: Boolean, accent: Color): AppPalette = if (isDark) {
+    AppPalette(
+        primary = lerp(accent, Color.White, 0.35f),
+        onPrimary = Color(0xFF140E08),
+        primaryContainer = accent.copy(alpha = 0.22f).compositeOver(Color(0xFF1C1C1E)),
+        onPrimaryContainer = lerp(accent, Color.White, 0.45f),
+        background = Color(0xFF000000),
+        onBackground = Color(0xFFF2F2F7),
+        surface = Color(0xFF1C1C1E),
+        onSurface = Color(0xFFF2F2F7),
+        surfaceVariant = Color(0xFF2C2C2E),
+        onSurfaceVariant = Color(0xFFAEAEB2),
+        outline = Color(0xFF48484A),
+        error = Color(0xFFFF453A),
+    )
+} else {
+    AppPalette(
+        primary = accent,
+        onPrimary = Color.White,
+        primaryContainer = accent.copy(alpha = 0.12f).compositeOver(Color.White),
+        onPrimaryContainer = accent,
+        background = Color(0xFFF2F2F7),
+        onBackground = Color(0xFF1C1C1E),
+        surface = Color.White,
+        onSurface = Color(0xFF1C1C1E),
+        surfaceVariant = Color(0xFFE5E5EA),
+        onSurfaceVariant = Color(0xFF6E6E73),
+        outline = Color(0xFFC7C7CC),
+        error = Color(0xFFFF3B30),
+    )
+}
+
 @Composable
 fun AppTheme(
     themeMode: Int,
     useMaterial3: Boolean,
     accentColor: Int = 0,
+    uiStyle: Int = 0,
     content: @Composable () -> Unit,
 ) {
     val custom = accentColor in 1 until AccentColors.size
@@ -141,8 +183,19 @@ fun AppTheme(
             base
         }
         MaterialTheme(colorScheme = scheme) {
-            CompositionLocalProvider(LocalUseMaterial3 provides useMaterial3) {
-                content()
+            val wrapped: @Composable () -> Unit = {
+                CompositionLocalProvider(
+                    LocalUseMaterial3 provides useMaterial3,
+                    LocalUiStyle provides uiStyle.coerceIn(0, 2),
+                    LocalAccentColor provides accentColor,
+                ) {
+                    content()
+                }
+            }
+            if (uiStyle == 2) {
+                MochiThemeShell(accentArgb = accent.toArgb(), isDark = isDark, content = wrapped)
+            } else {
+                wrapped()
             }
         }
     }
@@ -164,38 +217,45 @@ data class AppPalette(
 )
 
 @Composable
-fun appColors(): AppPalette = if (isMaterialUi()) {
-    val s = MaterialTheme.colorScheme
-    AppPalette(
-        primary = s.primary,
-        onPrimary = s.onPrimary,
-        primaryContainer = s.primaryContainer,
-        onPrimaryContainer = s.onPrimaryContainer,
-        background = s.background,
-        onBackground = s.onBackground,
-        surface = s.surface,
-        onSurface = s.onSurface,
-        surfaceVariant = s.surfaceVariant,
-        onSurfaceVariant = s.onSurfaceVariant,
-        outline = s.outline,
-        error = s.error,
-    )
-} else {
-    val s = MiuixTheme.colorScheme
-    AppPalette(
-        primary = s.primary,
-        onPrimary = s.onPrimary,
-        primaryContainer = s.primary.copy(alpha = 0.14f),
-        onPrimaryContainer = s.primary,
-        background = s.background,
-        onBackground = s.onBackground,
-        surface = s.surface,
-        onSurface = s.onSurface,
-        surfaceVariant = s.surfaceVariant,
-        onSurfaceVariant = s.onSurfaceVariantSummary,
-        outline = s.outline,
-        error = s.error,
-    )
+fun appColors(): AppPalette = when {
+    isMochiUi() -> {
+        val s = MiuixTheme.colorScheme
+        mochiAppPalette(s.background.luminance() < 0.5f, accentColorAt(LocalAccentColor.current))
+    }
+    isMaterialUi() -> {
+        val s = MaterialTheme.colorScheme
+        AppPalette(
+            primary = s.primary,
+            onPrimary = s.onPrimary,
+            primaryContainer = s.primaryContainer,
+            onPrimaryContainer = s.onPrimaryContainer,
+            background = s.background,
+            onBackground = s.onBackground,
+            surface = s.surface,
+            onSurface = s.onSurface,
+            surfaceVariant = s.surfaceVariant,
+            onSurfaceVariant = s.onSurfaceVariant,
+            outline = s.outline,
+            error = s.error,
+        )
+    }
+    else -> {
+        val s = MiuixTheme.colorScheme
+        AppPalette(
+            primary = s.primary,
+            onPrimary = s.onPrimary,
+            primaryContainer = s.primary.copy(alpha = 0.14f),
+            onPrimaryContainer = s.primary,
+            background = s.background,
+            onBackground = s.onBackground,
+            surface = s.surface,
+            onSurface = s.onSurface,
+            surfaceVariant = s.surfaceVariant,
+            onSurfaceVariant = s.onSurfaceVariantSummary,
+            outline = s.outline,
+            error = s.error,
+        )
+    }
 }
 
 data class AppTextStyles(

@@ -89,12 +89,14 @@ data class AppSettings(
     val sortMode: Int = 0, // 0 = updated, 1 = created, 2 = title, 3 = length
     val fontScale: Int = 1, // 0 = small, 1 = normal, 2 = large
     val defaultFormat: NoteFormat = NoteFormat.MARKDOWN,
-    val uiStyle: Int = 0, // 0 = Miuix, 1 = Material 3
+    val uiStyle: Int = 0, // 0 = Miuix, 1 = Material 3, 2 = Mochi
     val language: String = "system", // system / zh-CN / zh-TW / en / ja / ko / es
     val pinHash: String = "",
     val pinSalt: String = "",
     val autoCleanTrash: Boolean = false,
     val accentColor: Int = 0, // 0 = default, 1..5 = preset accents
+    val focusGoalWords: Int = 300,
+    val focusMinutes: Int = 25,
 )
 
 @Serializable
@@ -103,6 +105,7 @@ data class AppData(
     val settings: AppSettings = AppSettings(),
     val customTemplates: List<CustomTemplate> = emptyList(),
     val customCategories: List<String> = emptyList(),
+    val snippets: List<Snippet> = emptyList(),
 )
 
 data class ImportResult(

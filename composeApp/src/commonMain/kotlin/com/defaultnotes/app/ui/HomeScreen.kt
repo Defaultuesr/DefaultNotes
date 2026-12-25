@@ -100,6 +100,7 @@ fun HomeScreen(
     onDeleteCustomTemplate: (String) -> Unit = {},
     categories: List<String> = NoteCategories,
     onOpenStats: () -> Unit = {},
+    onOpenGraph: () -> Unit = {},
 ) {
     val palette = appColors()
     val styles = appTextStyles()
@@ -275,6 +276,9 @@ fun HomeScreen(
                         }
                         AppIconButton(onClick = { showSortDialog = true }) {
                             AppIcon(imageVector = AppIcons.Sort, contentDescription = strings.sort)
+                        }
+                        AppIconButton(onClick = onOpenGraph) {
+                            AppIcon(imageVector = AppIcons.Graph, contentDescription = strings.graphTitle)
                         }
                         AppIconButton(onClick = onOpenStats) {
                             AppIcon(imageVector = AppIcons.Stats, contentDescription = strings.statsTitle)

@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
@@ -69,6 +70,13 @@ import com.defaultnotes.app.model.findTextMatches
 import com.defaultnotes.app.model.replaceSingleMatch
 import com.defaultnotes.app.model.replaceAllTextMatches
 import com.defaultnotes.app.model.extractOutline
+import com.defaultnotes.app.model.Snippet
+import com.defaultnotes.app.model.expandSnippet
+import com.defaultnotes.app.model.focusGoalProgress
+import com.defaultnotes.app.model.focusGoalReached
+import com.defaultnotes.app.model.formatFocusClock
+import com.defaultnotes.app.model.remainingFocusSeconds
+import com.defaultnotes.app.model.snippetPreview
 import kotlinx.coroutines.delay
 
 @Suppress("DEPRECATION")
@@ -90,6 +98,10 @@ fun EditorScreen(
     onSaveCustomTemplate: (CustomTemplate) -> Unit = {},
     onSplitCurrentNote: ((Note) -> Boolean)? = null,
     categories: List<String> = NoteCategories,
+    snippets: List<Snippet> = emptyList(),
+    focusGoalWords: Int = 300,
+    focusMinutes: Int = 25,
+    onManageSnippets: () -> Unit = {},
 ) {
     val palette = appColors()
     val styles = appTextStyles()
@@ -124,6 +136,11 @@ fun EditorScreen(
     var replaceInput by remember { mutableStateOf("") }
     var findIndex by remember { mutableIntStateOf(0) }
     var showOutlineDialog by remember { mutableStateOf(false) }
+    var showFocusMode by remember { mutableStateOf(false) }
+    var focusRunning by remember { mutableStateOf(false) }
+    var focusElapsed by remember { mutableIntStateOf(0) }
+    var focusStartedAt by remember { mutableStateOf(0L) }
+    var showSnippetDialog by remember { mutableStateOf(false) }
 
     val content = contentValue.text
     val charCount = remember(content) { content.count { !it.isWhitespace() } }
@@ -137,6 +154,21 @@ fun EditorScreen(
         if (notice != null) {
             delay(2400)
             notice = null
+        }
+    }
+
+    LaunchedEffect(focusRunning, focusMinutes) {
+        if (!focusRunning) return@LaunchedEffect
+        focusStartedAt = currentTimeMillis() - focusElapsed * 1000L
+        while (focusRunning) {
+            delay(400)
+            val next = ((currentTimeMillis() - focusStartedAt) / 1000L).toInt().coerceAtLeast(0)
+            if (next != focusElapsed) focusElapsed = next
+            if (remainingFocusSeconds(focusElapsed, focusMinutes) == 0) {
+                focusRunning = false
+                notice = strings.focusTimeUp
+                break
+            }
         }
     }
 
@@ -236,6 +268,22 @@ fun EditorScreen(
                     }
                 },
                 actions = {
+                    AppIconButton(onClick = {
+                        showFocusMode = !showFocusMode
+                        if (showFocusMode) preview = false
+                    }) {
+                        AppIcon(
+                            imageVector = AppIcons.Focus,
+                            contentDescription = strings.focusToolLabel,
+                            tint = if (showFocusMode) palette.primary else palette.onSurface,
+                        )
+                    }
+                    AppIconButton(onClick = { showSnippetDialog = true }) {
+                        AppIcon(
+                            imageVector = AppIcons.Snippet,
+                            contentDescription = strings.snippetToolLabel,
+                        )
+                    }
                     AppIconButton(onClick = { preview = !preview }) {
                         AppIcon(
                             imageVector = AppIcons.Preview,
@@ -276,6 +324,94 @@ fun EditorScreen(
             )
         },
     ) { paddingValues ->
+        if (showFocusMode) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = paddingValues.calculateTopPadding())
+                    .imePadding()
+                    .padding(horizontal = 20.dp),
+            ) {
+                Spacer(Modifier.height(16.dp))
+                AppText(text = strings.focusTitle, style = styles.title2, color = palette.onSurface)
+                Spacer(Modifier.height(6.dp))
+                val progress = focusGoalProgress(charCount, focusGoalWords)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(palette.surfaceVariant),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress.coerceIn(0f, 1f))
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (focusGoalReached(charCount, focusGoalWords)) palette.primary else palette.primary.copy(alpha = 0.72f)),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                AppText(
+                    text = if (focusGoalReached(charCount, focusGoalWords)) {
+                        tr(strings.focusWordsDone, charCount, focusGoalWords) + " · " + strings.focusGoalReached
+                    } else {
+                        tr(strings.focusWordsDone, charCount, focusGoalWords)
+                    },
+                    style = styles.body2,
+                    color = palette.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(18.dp))
+                AppCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp) {
+                    AppText(
+                        text = formatFocusClock(remainingFocusSeconds(focusElapsed, focusMinutes)),
+                        style = styles.title2,
+                        color = palette.primary,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppButton(
+                            onClick = { focusRunning = !focusRunning },
+                            primary = true,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            AppText(
+                                text = if (focusRunning) strings.focusPause else if (focusElapsed > 0) strings.focusResume else strings.focusStart,
+                                color = palette.onPrimary,
+                                maxLines = 1,
+                            )
+                        }
+                        AppButton(
+                            onClick = { focusRunning = false; focusElapsed = 0 },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            AppText(text = strings.focusReset, color = palette.onSurface, maxLines = 1)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                AppTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = strings.titleLabel,
+                    singleLine = true,
+                    textStyle = styles.headline2,
+                )
+                Spacer(Modifier.height(12.dp))
+                AppTextFieldValue(
+                    value = contentValue,
+                    onValueChange = { contentValue = it },
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    label = "",
+                    minLines = 10,
+                    textStyle = TextStyle(fontSize = baseSize, lineHeight = baseSize * 1.55f),
+                )
+                Spacer(Modifier.height(12.dp))
+                AppTextButton(text = strings.focusExit, onClick = { showFocusMode = false })
+            }
+        } else {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -956,6 +1092,7 @@ fun EditorScreen(
                 onMessage = { notice = it },
             )
         }
+        }
     }
 
     AppDialog(
@@ -997,6 +1134,66 @@ fun EditorScreen(
             AppTextButton(
                 text = strings.back,
                 onClick = { showOutlineDialog = false },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    AppDialog(
+        show = showSnippetDialog,
+        title = strings.snippetTitle,
+        summary = strings.snippetSummary,
+        onDismissRequest = { showSnippetDialog = false },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 420.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (snippets.isEmpty()) {
+                AppText(
+                    text = strings.snippetEmpty,
+                    style = styles.body2,
+                    color = palette.onSurfaceVariant,
+                )
+            }
+            snippets.forEach { snippet ->
+                AppButton(
+                    onClick = {
+                        val now = currentTimeMillis()
+                        val expanded = expandSnippet(
+                            body = snippet.body,
+                            dateText = com.defaultnotes.app.model.formatDateKey(now),
+                            timeText = com.defaultnotes.app.model.formatTimeOfDay(now),
+                            noteTitle = title,
+                        )
+                        wrapSelection(expanded, "")
+                        showSnippetDialog = false
+                        notice = strings.snippetInsertedMsg
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        AppText(text = snippet.title.ifBlank { strings.untitledNote }, style = styles.title4, maxLines = 1)
+                        AppText(
+                            text = snippetPreview(snippet.body),
+                            style = styles.body2,
+                            color = palette.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            AppTextButton(
+                text = strings.snippetAddBtn,
+                onClick = {
+                    showSnippetDialog = false
+                    onManageSnippets()
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
         }

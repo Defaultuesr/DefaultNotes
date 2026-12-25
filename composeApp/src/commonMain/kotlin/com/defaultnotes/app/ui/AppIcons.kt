@@ -62,6 +62,85 @@ object AppIcons {
     val Tasks: ImageVector by lazy { MiuixIcons.Symbol.Tasks.toImageVector() }
     val Undo: ImageVector by lazy { MiuixIcons.Symbol.Undo.toImageVector() }
     val Unpin: ImageVector by lazy { MiuixIcons.Symbol.Unpin.toImageVector() }
+    val Focus: ImageVector = ImageVector.Builder(
+        name = "Focus",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(12f, 2f)
+            arcToRelative(10f, 10f, 0f, isMoreThanHalf = true, isPositiveArc = false, 2f, 20f)
+            arcToRelative(10f, 10f, 0f, isMoreThanHalf = true, isPositiveArc = false, -2f, -20f)
+            close()
+            moveTo(12f, 4.2f)
+            arcToRelative(7.8f, 7.8f, 0f, isMoreThanHalf = true, isPositiveArc = false, 7.8f, 7.8f)
+            arcToRelative(7.8f, 7.8f, 0f, isMoreThanHalf = true, isPositiveArc = false, -7.8f, -7.8f)
+            close()
+            moveTo(12f, 8f)
+            arcToRelative(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = false, 4f, 4f)
+            arcToRelative(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = false, -4f, -4f)
+            close()
+        }
+    }.build()
+    val Snippet: ImageVector = ImageVector.Builder(
+        name = "Snippet",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(4f, 5f)
+            lineTo(20f, 5f)
+            lineTo(20f, 7f)
+            lineTo(4f, 7f)
+            close()
+            moveTo(4f, 10f)
+            lineTo(16f, 10f)
+            lineTo(16f, 12f)
+            lineTo(4f, 12f)
+            close()
+            moveTo(4f, 15f)
+            lineTo(18f, 15f)
+            lineTo(18f, 17f)
+            lineTo(4f, 17f)
+            close()
+        }
+    }.build()
+    val Graph: ImageVector = ImageVector.Builder(
+        name = "Graph",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(5f, 4f)
+            arcToRelative(3f, 3f, 0f, isMoreThanHalf = true, isPositiveArc = false, 5f, 4f)
+            arcToRelative(3f, 3f, 0f, isMoreThanHalf = true, isPositiveArc = false, -5f, -4f)
+            close()
+            moveTo(16f, 3f)
+            arcToRelative(3f, 3f, 0f, isMoreThanHalf = true, isPositiveArc = false, 5f, 6f)
+            arcToRelative(3f, 3f, 0f, isMoreThanHalf = true, isPositiveArc = false, -5f, -6f)
+            close()
+            moveTo(11f, 14f)
+            arcToRelative(3.5f, 3.5f, 0f, isMoreThanHalf = true, isPositiveArc = false, 7f, 7f)
+            arcToRelative(3.5f, 3.5f, 0f, isMoreThanHalf = true, isPositiveArc = false, -7f, -7f)
+            close()
+            moveTo(8.5f, 9.5f)
+            lineTo(13f, 15.5f)
+            lineTo(14.5f, 14.5f)
+            lineTo(10f, 8.5f)
+            close()
+            moveTo(10f, 7f)
+            lineTo(15f, 7f)
+            lineTo(15f, 8.5f)
+            lineTo(10f, 8.5f)
+            close()
+        }
+    }.build()
     val Stats: ImageVector = ImageVector.Builder(
         name = "Stats",
         defaultWidth = 24.dp,

@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>一个安静、顺手的本地记事本，也能本地编辑 Office 文档</strong><br/>
-  支持 Miuix 与 Material 3 双主题，Android 与 iOS 共用 Compose Multiplatform 界面与业务逻辑。
+  支持 Miuix、Material 3 与 Mochi 三套界面风格，Android 与 iOS 共用 Compose Multiplatform 界面与业务逻辑。
 </p>
 
 ## 界面预览
@@ -18,6 +18,14 @@
 | <img src="docs/screenshots/excel-editor.png" width="210" /> | <img src="docs/screenshots/ppt-editor.png" width="210" /> | <img src="docs/screenshots/settings-m3.png" width="210" /> |
 
 > 预览图由共享的 Compose Multiplatform 界面离屏渲染生成，与 Android / iOS 运行的是同一套 UI 代码。
+
+## 1.7 新功能
+
+- **第三套 UI：Mochi 风格**：Android 端真实接入 [mochi-compose](https://github.com/feice11/mochi-compose) `0.7.0`（iOS 端提供同款分组列表视觉语言），设置页可在 Miuix / Material 3 / Mochi 间自由切换；iOS 风格分组卡片、连续曲率圆角、6 种强调色与深浅色同步生效
+- **专注写作模式**：编辑器顶栏一键进入沉浸写作，隐藏多余工具栏，可设字数目标（实时进度条与达成提示）与专注计时（开始 / 暂停 / 重置，倒计时结束提醒）
+- **双向链接图谱**：自动分析 `[[笔记标题]]` 引用关系，Canvas 力导向布局展示连接，支持点击节点定位、枢纽笔记与孤立笔记统计
+- **相似与重复笔记检测**：按标题与正文指纹计算相似度，分组展示疑似重复笔记，可一键合并或移入回收站
+- **快捷文本片段**：自定义常用段落（最多 30 条），支持 `{date}` / `{time}` / `{title}` 占位符，编辑时一键插入
 
 ## 1.6 新功能
 
@@ -84,16 +92,16 @@
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | [`DefaultNotes-v1.6.0.apk`](dist/DefaultNotes-v1.6.0.apk) | Release 构建，versionCode 7 / 1.6.0，使用 debug 签名可直接安装（minSdk 24） |
-| iOS | `DefaultNotes-v1.6.0-unsigned.ipa`（见 Release 附件与 CI Artifacts） | 未签名 IPA，由 GitHub Actions 的 macOS 构建环境生成 |
+| Android | [`DefaultNotes-v1.7.0.apk`](dist/DefaultNotes-v1.7.0.apk) | Release 构建，versionCode 8 / 1.7.0，使用 debug 签名可直接安装（minSdk 24） |
+| iOS | `DefaultNotes-v1.7.0-unsigned.ipa`（见 Release 附件与 CI Artifacts） | 未签名 IPA，由 GitHub Actions 的 macOS 构建环境生成 |
 
-历史版本：[v1.5.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.5.0-kmp)、[v1.4.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.4.0-kmp)、[v1.3.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.3.0-kmp)、[v1.2.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.2.0-kmp)、[v1.1.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.1.0-kmp)、[v1.0.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.0.0-kmp)。
+历史版本：[v1.6.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.6.0-kmp)、[v1.5.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.5.0-kmp)、[v1.4.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.4.0-kmp)、[v1.3.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.3.0-kmp)、[v1.2.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.2.0-kmp)、[v1.1.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.1.0-kmp)、[v1.0.0-kmp Release](https://github.com/Defaultuesr/DefaultNotes/releases/tag/v1.0.0-kmp)。
 
 > **iOS 安装说明**：该 IPA 未使用 Apple 开发者证书签名，不能直接安装到真机。需要使用自己的证书和描述文件重签名（例如 Xcode 打开工程配置 Team 后运行，或使用 Sideloadly / AltStore 等工具自签）。未签名 IPA 仅用于验证构建产物与后续分发。
 
 ## 界面与组件
 
-界面支持 **Miuix `0.9.5-rc06`** 与 **Material 3** 双主题（在设置页切换），Miuix 模式下使用到的组件包括：
+界面支持 **Miuix `0.9.5-rc06`**、**Material 3** 与 **Mochi `0.7.0`** 三套风格（在设置页切换）。Android 端 Mochi 风格使用 [mochi-compose](https://github.com/feice11/mochi-compose) 的 `MochiHostTheme` / `MochiCompactTitleScaffold` / `MochiListSection` / `MochiListRow` / `MochiSwitch` / `MochiSegmentedControl` 等原生组件；由于该库当前仅发布 Android / JVM 产物，iOS 端以共享 Compose 组件呈现同款 iOS 分组列表风格。Miuix 模式下使用到的组件包括：
 
 - 布局与导航：`Scaffold`、`TopAppBar`、`SmallTopAppBar`、`NavigationBar`、`NavigationBarItem`、`FloatingActionButton`
 - 内容展示：`Card`、`SmallTitle`、`Text`、`HorizontalDivider`、`Badge`

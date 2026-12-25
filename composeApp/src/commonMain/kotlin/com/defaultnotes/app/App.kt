@@ -39,7 +39,14 @@ import com.defaultnotes.app.model.mergeNotesIntoSingle
 import com.defaultnotes.app.model.splitNoteByDivider
 import com.defaultnotes.app.model.toggleTaskInNote
 import com.defaultnotes.app.model.allCategories
+import com.defaultnotes.app.model.MAX_SNIPPETS
+import com.defaultnotes.app.model.removeSnippet
+import com.defaultnotes.app.model.replaceSnippet
 import com.defaultnotes.app.ui.AppTheme
+import com.defaultnotes.app.ui.DuplicatesScreen
+import com.defaultnotes.app.ui.LinkGraphScreen
+import com.defaultnotes.app.ui.MochiSettingsScreen
+import com.defaultnotes.app.ui.SnippetsScreen
 import com.defaultnotes.app.ui.StatsScreen
 import com.defaultnotes.app.ui.EditorScreen
 import com.defaultnotes.app.ui.HomeScreen
@@ -91,6 +98,7 @@ fun App(
         themeMode = settings.themeMode,
         useMaterial3 = settings.uiStyle == 1,
         accentColor = settings.accentColor,
+        uiStyle = settings.uiStyle,
     ) {
         val localizedStrings = stringsFor(settings)
         CompositionLocalProvider(LocalAppStrings provides localizedStrings) {
@@ -326,6 +334,21 @@ private fun DefaultNotesRoot(
             )
         }
 
+        route == "settings" && data.settings.uiStyle == 2 -> {
+            MochiSettingsScreen(
+                settings = data.settings,
+                notes = data.notes,
+                customCategories = data.customCategories,
+                onSettingsChange = { onDataChange(data.copy(settings = it)) },
+                onCustomCategoriesChange = { onDataChange(data.copy(customCategories = it)) },
+                onOpenStats = { route = "stats" },
+                onOpenGraph = { route = "graph" },
+                onOpenDuplicates = { route = "duplicates" },
+                onOpenSnippets = { route = "snippets" },
+                onBack = { route = "home" },
+            )
+        }
+
         route == "settings" -> {
             SettingsScreen(
                 settings = data.settings,
@@ -340,6 +363,53 @@ private fun DefaultNotesRoot(
                 customCategories = data.customCategories,
                 onCustomCategoriesChange = { onDataChange(data.copy(customCategories = it)) },
                 onOpenStats = { route = "stats" },
+                onOpenGraph = { route = "graph" },
+                onOpenDuplicates = { route = "duplicates" },
+                onOpenSnippets = { route = "snippets" },
+                onBack = { route = "home" },
+            )
+        }
+
+        route == "graph" -> {
+            LinkGraphScreen(
+                notes = data.notes,
+                onOpenNote = { id -> route = "editor:$id" },
+                onBack = { route = "home" },
+            )
+        }
+
+        route == "duplicates" -> {
+            DuplicatesScreen(
+                notes = data.notes,
+                onMergeGroup = { ids ->
+                    val selected = ids.mapNotNull { id -> data.notes.firstOrNull { it.id == id } }
+                    val merged = mergeNotesIntoSingle(selected, currentTimeMillis(), newId(), strings.untitledNote)
+                    if (merged != null) {
+                        onDataChange(data.copy(notes = data.notes.filterNot { it.id in ids } + merged))
+                    }
+                },
+                onTrashNotes = { ids ->
+                    val now = currentTimeMillis()
+                    onDataChange(data.copy(notes = data.notes.map {
+                        if (it.id in ids) it.copy(deletedAt = now, updatedAt = now) else it
+                    }))
+                },
+                onOpenNote = { id -> route = "editor:$id" },
+                onBack = { route = "home" },
+            )
+        }
+
+        route == "snippets" -> {
+            SnippetsScreen(
+                snippets = data.snippets,
+                onSaveSnippet = { snippet ->
+                    val exists = data.snippets.any { it.id == snippet.id }
+                    val updated = if (exists) replaceSnippet(data.snippets, snippet) else data.snippets + snippet
+                    onDataChange(data.copy(snippets = updated.takeLast(MAX_SNIPPETS)))
+                },
+                onDeleteSnippet = { id ->
+                    onDataChange(data.copy(snippets = removeSnippet(data.snippets, id)))
+                },
                 onBack = { route = "home" },
             )
         }
@@ -420,6 +490,10 @@ private fun DefaultNotesRoot(
                                 }
                             },
                             categories = allCategories(data.customCategories),
+                            snippets = data.snippets,
+                            focusGoalWords = data.settings.focusGoalWords,
+                            focusMinutes = data.settings.focusMinutes,
+                            onManageSnippets = { route = "snippets" },
                         )
                 }
                 }
@@ -473,6 +547,7 @@ private fun DefaultNotesRoot(
                 },
                 categories = allCategories(data.customCategories),
                 onOpenStats = { route = "stats" },
+                onOpenGraph = { route = "graph" },
             )
         }
     }

@@ -443,10 +443,72 @@ data class AppStringsC(
     val reviewHint: String,
 )
 
+data class AppStringsD(
+    val uiStyleSummary: String,
+    val uiStyleMiuix: String,
+    val uiStyleM3: String,
+    val uiStyleMochi: String,
+    val mochiSectionLook: String,
+    val mochiSectionWriting: String,
+    val mochiSectionData: String,
+    val mochiMoreSettings: String,
+    val mochiAbout: String,
+    val mochiAboutValue: String,
+    val focusTitle: String,
+    val focusSubtitle: String,
+    val focusToolLabel: String,
+    val focusStart: String,
+    val focusPause: String,
+    val focusResume: String,
+    val focusReset: String,
+    val focusExit: String,
+    val focusGoalLabel: String,
+    val focusTimerLabel: String,
+    val focusWordsDone: String,
+    val focusGoalReached: String,
+    val focusTimeUp: String,
+    val focusWordsUnit: String,
+    val focusMinutesUnit: String,
+    val graphTitle: String,
+    val graphSummary: String,
+    val graphOpenBtn: String,
+    val graphLinkedCount: String,
+    val graphOrphanCount: String,
+    val graphHubsTitle: String,
+    val graphOrphansTitle: String,
+    val graphEmpty: String,
+    val graphBacklinks: String,
+    val graphOutgoing: String,
+    val dupTitle: String,
+    val dupSummary: String,
+    val dupEmpty: String,
+    val dupMergeBtn: String,
+    val dupDeleteBtn: String,
+    val dupSimilarity: String,
+    val dupKeepOne: String,
+    val dupMergedMsg: String,
+    val dupDeletedMsg: String,
+    val snippetTitle: String,
+    val snippetSummary: String,
+    val snippetToolLabel: String,
+    val snippetEmpty: String,
+    val snippetAddBtn: String,
+    val snippetTitleLabel: String,
+    val snippetBodyLabel: String,
+    val snippetAddDialog: String,
+    val snippetEditDialog: String,
+    val snippetInsertedMsg: String,
+    val snippetSavedMsg: String,
+    val snippetDeletedMsg: String,
+    val snippetLimitMsg: String,
+    val snippetEditBtn: String,
+)
+
 data class AppStrings(
     val a: AppStringsA,
     val b: AppStringsB,
     val c: AppStringsC,
+    val d: AppStringsD,
 ) {
     val navNotes: String get() = a.navNotes
     val navFavorites: String get() = a.navFavorites
@@ -850,5 +912,64 @@ data class AppStrings(
     val reviewShuffleBtn: String get() = c.reviewShuffleBtn
     val reviewOpenBtn: String get() = c.reviewOpenBtn
     val reviewHint: String get() = c.reviewHint
+    val uiStyleSummary: String get() = d.uiStyleSummary
+    val uiStyleMiuix: String get() = d.uiStyleMiuix
+    val uiStyleM3: String get() = d.uiStyleM3
+    val uiStyleMochi: String get() = d.uiStyleMochi
+    val mochiSectionLook: String get() = d.mochiSectionLook
+    val mochiSectionWriting: String get() = d.mochiSectionWriting
+    val mochiSectionData: String get() = d.mochiSectionData
+    val mochiMoreSettings: String get() = d.mochiMoreSettings
+    val mochiAbout: String get() = d.mochiAbout
+    val mochiAboutValue: String get() = d.mochiAboutValue
+    val focusTitle: String get() = d.focusTitle
+    val focusSubtitle: String get() = d.focusSubtitle
+    val focusToolLabel: String get() = d.focusToolLabel
+    val focusStart: String get() = d.focusStart
+    val focusPause: String get() = d.focusPause
+    val focusResume: String get() = d.focusResume
+    val focusReset: String get() = d.focusReset
+    val focusExit: String get() = d.focusExit
+    val focusGoalLabel: String get() = d.focusGoalLabel
+    val focusTimerLabel: String get() = d.focusTimerLabel
+    val focusWordsDone: String get() = d.focusWordsDone
+    val focusGoalReached: String get() = d.focusGoalReached
+    val focusTimeUp: String get() = d.focusTimeUp
+    val focusWordsUnit: String get() = d.focusWordsUnit
+    val focusMinutesUnit: String get() = d.focusMinutesUnit
+    val graphTitle: String get() = d.graphTitle
+    val graphSummary: String get() = d.graphSummary
+    val graphOpenBtn: String get() = d.graphOpenBtn
+    val graphLinkedCount: String get() = d.graphLinkedCount
+    val graphOrphanCount: String get() = d.graphOrphanCount
+    val graphHubsTitle: String get() = d.graphHubsTitle
+    val graphOrphansTitle: String get() = d.graphOrphansTitle
+    val graphEmpty: String get() = d.graphEmpty
+    val graphBacklinks: String get() = d.graphBacklinks
+    val graphOutgoing: String get() = d.graphOutgoing
+    val dupTitle: String get() = d.dupTitle
+    val dupSummary: String get() = d.dupSummary
+    val dupEmpty: String get() = d.dupEmpty
+    val dupMergeBtn: String get() = d.dupMergeBtn
+    val dupDeleteBtn: String get() = d.dupDeleteBtn
+    val dupSimilarity: String get() = d.dupSimilarity
+    val dupKeepOne: String get() = d.dupKeepOne
+    val dupMergedMsg: String get() = d.dupMergedMsg
+    val dupDeletedMsg: String get() = d.dupDeletedMsg
+    val snippetTitle: String get() = d.snippetTitle
+    val snippetSummary: String get() = d.snippetSummary
+    val snippetToolLabel: String get() = d.snippetToolLabel
+    val snippetEmpty: String get() = d.snippetEmpty
+    val snippetAddBtn: String get() = d.snippetAddBtn
+    val snippetTitleLabel: String get() = d.snippetTitleLabel
+    val snippetBodyLabel: String get() = d.snippetBodyLabel
+    val snippetAddDialog: String get() = d.snippetAddDialog
+    val snippetEditDialog: String get() = d.snippetEditDialog
+    val snippetInsertedMsg: String get() = d.snippetInsertedMsg
+    val snippetSavedMsg: String get() = d.snippetSavedMsg
+    val snippetDeletedMsg: String get() = d.snippetDeletedMsg
+    val snippetLimitMsg: String get() = d.snippetLimitMsg
+    val snippetEditBtn: String get() = d.snippetEditBtn
+
 }
 

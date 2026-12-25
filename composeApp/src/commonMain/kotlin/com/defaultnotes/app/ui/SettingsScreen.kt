@@ -59,13 +59,15 @@ import com.defaultnotes.app.model.deleteCategoryInNotes
 import com.defaultnotes.app.model.deleteCustomCategory
 import com.defaultnotes.app.model.deleteTagFromNotes
 import com.defaultnotes.app.model.collectTagCounts
+import com.defaultnotes.app.model.clampFocusGoal
+import com.defaultnotes.app.model.clampFocusMinutes
 import com.defaultnotes.app.model.normalizeCategoryName
 import com.defaultnotes.app.model.renameCategoryInNotes
 import com.defaultnotes.app.model.renameCustomCategory
 import com.defaultnotes.app.model.renameTagInNotes
 import kotlinx.coroutines.launch
 
-const val APP_VERSION = "1.6.0"
+const val APP_VERSION = "1.7.0"
 const val MIUIX_VERSION = "0.9.5-rc06"
 
 @Composable
@@ -82,6 +84,9 @@ fun SettingsScreen(
     customCategories: List<String> = emptyList(),
     onCustomCategoriesChange: (List<String>) -> Unit = {},
     onOpenStats: () -> Unit = {},
+    onOpenGraph: () -> Unit = {},
+    onOpenDuplicates: () -> Unit = {},
+    onOpenSnippets: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val palette = appColors()
@@ -203,10 +208,10 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 AppText(
-                    text = if (settings.uiStyle == 1) {
-                        strings.uiStyleM3Summary
-                    } else {
-                        strings.uiStyleMiuixSummary
+                    text = when (settings.uiStyle) {
+                        1 -> strings.uiStyleM3Summary
+                        2 -> strings.uiStyleSummary
+                        else -> strings.uiStyleMiuixSummary
                     },
                     style = styles.body2,
                     color = palette.onSurfaceVariant,
@@ -226,6 +231,12 @@ fun SettingsScreen(
                         label = "Material 3",
                         selected = settings.uiStyle == 1,
                         onClick = { onSettingsChange(settings.copy(uiStyle = 1)) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ThemeOption(
+                        label = strings.uiStyleMochi,
+                        selected = settings.uiStyle == 2,
+                        onClick = { onSettingsChange(settings.copy(uiStyle = 2)) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -569,6 +580,66 @@ fun SettingsScreen(
                 Spacer(Modifier.height(14.dp))
 
                 ActionRow(
+                    title = strings.focusTitle,
+                    subtitle = strings.focusSubtitle,
+                    buttonText = tr(strings.focusWordsDone, settings.focusGoalWords, strings.focusWordsUnit),
+                    onClick = {
+                        val next = when {
+                            settings.focusGoalWords < 300 -> 300
+                            settings.focusGoalWords < 600 -> 600
+                            settings.focusGoalWords < 1000 -> 1000
+                            else -> 200
+                        }
+                        onSettingsChange(settings.copy(focusGoalWords = clampFocusGoal(next)))
+                    },
+                )
+                Spacer(Modifier.height(14.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
+                ActionRow(
+                    title = strings.focusTimerLabel,
+                    subtitle = strings.focusTitle,
+                    buttonText = "${settings.focusMinutes} ${strings.focusMinutesUnit}",
+                    onClick = {
+                        val next = when {
+                            settings.focusMinutes < 25 -> 25
+                            settings.focusMinutes < 45 -> 45
+                            else -> 15
+                        }
+                        onSettingsChange(settings.copy(focusMinutes = clampFocusMinutes(next)))
+                    },
+                )
+                Spacer(Modifier.height(14.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
+                ActionRow(
+                    title = strings.graphTitle,
+                    subtitle = strings.graphSummary,
+                    buttonText = strings.graphOpenBtn,
+                    onClick = onOpenGraph,
+                )
+                Spacer(Modifier.height(14.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
+                ActionRow(
+                    title = strings.dupTitle,
+                    subtitle = strings.dupSummary,
+                    buttonText = strings.graphOpenBtn,
+                    onClick = onOpenDuplicates,
+                )
+                Spacer(Modifier.height(14.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
+                ActionRow(
+                    title = strings.snippetTitle,
+                    subtitle = strings.snippetSummary,
+                    buttonText = strings.snippetAddBtn,
+                    onClick = onOpenSnippets,
+                )
+                Spacer(Modifier.height(14.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
+                ActionRow(
                     title = strings.statsTitle,
                     subtitle = strings.statsSummary,
                     buttonText = strings.statsTitle,
@@ -632,7 +703,11 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 InfoRow(
                     label = strings.uiComponentsLabel,
-                    value = if (settings.uiStyle == 1) "Material 3 (1.13.0)" else "Miuix $MIUIX_VERSION",
+                    value = when (settings.uiStyle) {
+                        1 -> "Material 3 (1.13.0)"
+                        2 -> "Mochi 0.7.0"
+                        else -> "Miuix $MIUIX_VERSION"
+                    },
                 )
                 Spacer(Modifier.height(12.dp))
                 AppDivider()
