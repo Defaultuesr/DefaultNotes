@@ -190,6 +190,7 @@ actual fun MochiSettingsScreen(
     onOpenCalendar: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenDailyJournal: () -> Unit,
+    onOpenAi: () -> Unit,
     onBack: () -> Unit,
 ) {
     val strings = appStrings()
@@ -290,6 +291,7 @@ actual fun MochiSettingsScreen(
             MochiListRow(title = strings.graphTitle, chevron = true, onClick = onOpenGraph)
             MochiListRow(title = strings.dupTitle, chevron = true, onClick = onOpenDuplicates)
             MochiListRow(title = strings.snippetTitle, chevron = true, onClick = onOpenSnippets)
+            MochiListRow(title = strings.aiTitle, chevron = true, onClick = onOpenAi)
             MochiListRow(title = strings.backupTitle, chevron = true, onClick = onOpenBackup)
         }
         MochiListSection(header = strings.mochiAbout) {

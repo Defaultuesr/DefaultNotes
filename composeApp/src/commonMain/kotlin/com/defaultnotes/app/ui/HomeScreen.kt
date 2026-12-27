@@ -77,6 +77,7 @@ import com.defaultnotes.app.model.taskProgress
 import com.defaultnotes.app.model.writingStreak
 import com.defaultnotes.app.model.longestWritingStreak
 import com.defaultnotes.app.model.hasDailyJournalToday
+import com.defaultnotes.app.model.aiDailyRecap
 import com.defaultnotes.app.model.filterNotesByColor
 import com.defaultnotes.app.model.noteColorCounts
 import com.defaultnotes.app.model.NOTE_COLOR_COUNT
@@ -110,6 +111,8 @@ fun HomeScreen(
     onOpenGraph: () -> Unit = {},
     onOpenCalendar: () -> Unit = {},
     onOpenDailyJournal: () -> Unit = {},
+    onOpenAi: () -> Unit = {},
+    initialQuery: String = "",
 ) {
     val palette = appColors()
     val styles = appTextStyles()
@@ -118,9 +121,16 @@ fun HomeScreen(
     val strings = appStrings()
     val langCode = resolveAppLanguage(settings)
 
-    var searchActive by rememberSaveable { mutableStateOf(false) }
-    var queryText by rememberSaveable { mutableStateOf("") }
+    var searchActive by rememberSaveable { mutableStateOf(initialQuery.isNotEmpty()) }
+    var queryText by rememberSaveable { mutableStateOf(initialQuery) }
     val query = queryText.trim()
+
+    LaunchedEffect(initialQuery) {
+        if (initialQuery.isNotEmpty()) {
+            queryText = initialQuery
+            searchActive = true
+        }
+    }
 
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -289,17 +299,22 @@ fun HomeScreen(
                                 contentDescription = if (searchActive) strings.closeSearch else strings.search,
                             )
                         }
-                        AppIconButton(onClick = { showSortDialog = true }) {
-                            AppIcon(imageVector = AppIcons.Sort, contentDescription = strings.sort)
+                        if (!isMuiStyle()) {
+                            AppIconButton(onClick = { showSortDialog = true }) {
+                                AppIcon(imageVector = AppIcons.Sort, contentDescription = strings.sort)
+                            }
+                            AppIconButton(onClick = onOpenCalendar) {
+                                AppIcon(imageVector = AppIcons.Calendar, contentDescription = strings.calendarTitle)
+                            }
+                            AppIconButton(onClick = onOpenGraph) {
+                                AppIcon(imageVector = AppIcons.Graph, contentDescription = strings.graphTitle)
+                            }
+                            AppIconButton(onClick = onOpenStats) {
+                                AppIcon(imageVector = AppIcons.Stats, contentDescription = strings.statsTitle)
+                            }
                         }
-                        AppIconButton(onClick = onOpenCalendar) {
-                            AppIcon(imageVector = AppIcons.Calendar, contentDescription = strings.calendarTitle)
-                        }
-                        AppIconButton(onClick = onOpenGraph) {
-                            AppIcon(imageVector = AppIcons.Graph, contentDescription = strings.graphTitle)
-                        }
-                        AppIconButton(onClick = onOpenStats) {
-                            AppIcon(imageVector = AppIcons.Stats, contentDescription = strings.statsTitle)
+                        AppIconButton(onClick = onOpenAi) {
+                            AppIcon(imageVector = AppIcons.Ai, contentDescription = strings.aiTitle)
                         }
                     }
                     if (selectedTab == 2 && trashNotes.isNotEmpty()) {
@@ -417,14 +432,14 @@ fun HomeScreen(
                         AppIcon(
                             imageVector = AppIcons.Add,
                             contentDescription = null,
-                            tint = if (isMaterialUi()) palette.onPrimaryContainer else palette.onPrimary,
+                            tint = if (isMaterialUi() && !isMuiStyle()) palette.onPrimaryContainer else palette.onPrimary,
                             modifier = Modifier.size(22.dp),
                         )
                         Spacer(Modifier.width(8.dp))
                         AppText(
                             text = strings.newLabel,
                             style = styles.button,
-                            color = if (isMaterialUi()) palette.onPrimaryContainer else palette.onPrimary,
+                            color = if (isMaterialUi() && !isMuiStyle()) palette.onPrimaryContainer else palette.onPrimary,
                         )
                     }
                 }
@@ -536,6 +551,70 @@ fun HomeScreen(
             }
 
             if (selectedTab != 2 && !selectionMode) {
+                item(key = "ai-daily-recap") {
+                    val aiNow = currentTimeMillis()
+                    val recap = remember(notes, aiNow / 86_400_000L) { aiDailyRecap(notes, aiNow) }
+                    AppCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onOpenAi,
+                        cornerRadius = 20.dp,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        colors = appCardColors(color = palette.secondary.copy(alpha = 0.08f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.secondary.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AppIcon(
+                                    imageVector = AppIcons.Ai,
+                                    contentDescription = null,
+                                    tint = palette.secondary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AppText(
+                                        text = strings.aiDailyRecapTitle,
+                                        style = styles.title4,
+                                        color = palette.onSurface,
+                                        maxLines = 1,
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    AppText(
+                                        text = strings.aiDailyRecapHint,
+                                        style = styles.footnote2,
+                                        color = palette.secondary,
+                                        maxLines = 1,
+                                    )
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                AppText(
+                                    text = recap.suggestion,
+                                    style = styles.footnote2,
+                                    color = palette.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            AppButton(
+                                onClick = onOpenAi,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+                            ) {
+                                AppText(strings.aiDailyRecapOpen, style = styles.footnote1, maxLines = 1)
+                            }
+                        }
+                    }
+                }
                 item(key = "task-center-entry") {
                     AppCard(
                         modifier = Modifier.fillMaxWidth(),

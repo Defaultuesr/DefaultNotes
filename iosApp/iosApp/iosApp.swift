@@ -1,10 +1,18 @@
 import SwiftUI
+import shared
 
 @main
 struct DefaultNotesApp: App {
+    @State private var launchLink: String? = LaunchLinkStore.shared.pending
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(initialDeepLink: launchLink)
+                .onOpenURL { url in
+                    let raw = url.absoluteString
+                    LaunchLinkStore.shared.pending = raw
+                    handleIncomingDeepLink(uri: raw)
+                }
         }
     }
 }

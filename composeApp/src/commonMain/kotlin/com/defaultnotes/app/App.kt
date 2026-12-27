@@ -47,6 +47,10 @@ import com.defaultnotes.app.model.dailyJournalTitle
 import com.defaultnotes.app.model.findDailyJournal
 import com.defaultnotes.app.model.mergeFullBackup
 import com.defaultnotes.app.model.parseFullBackup
+import com.defaultnotes.app.model.DeepLinkAction
+import com.defaultnotes.app.model.DeepLinkBus
+import com.defaultnotes.app.model.parseDeepLink
+import com.defaultnotes.app.ui.AiAssistantScreen
 import com.defaultnotes.app.ui.AppTheme
 import com.defaultnotes.app.ui.BackupScreen
 import com.defaultnotes.app.ui.CalendarScreen
@@ -74,6 +78,7 @@ fun App(
     storage: NoteStorage,
     actions: PlatformActions = NoopPlatformActions,
     onDarkThemeChanged: ((Boolean) -> Unit)? = null,
+    initialDeepLink: String? = null,
 ) {
     var data by remember {
         val persisted = runCatching {
@@ -121,6 +126,7 @@ fun App(
                     data = data,
                     actions = actions,
                     onDataChange = { data = it },
+                    initialDeepLink = initialDeepLink,
                 )
             }
         }
@@ -132,6 +138,7 @@ private fun DefaultNotesRoot(
     data: AppData,
     actions: PlatformActions,
     onDataChange: (AppData) -> Unit,
+    initialDeepLink: String? = null,
 ) {
     val strings = appStrings()
     LaunchedEffect(Unit) {
@@ -143,6 +150,9 @@ private fun DefaultNotesRoot(
     var route by rememberSaveable { mutableStateOf("home") }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var rollbackSnapshot by remember { mutableStateOf<AppData?>(null) }
+    var homeInitialQuery by rememberSaveable { mutableStateOf("") }
+    var aiInitialTab by rememberSaveable { mutableIntStateOf(0) }
+    var aiInitialQuery by rememberSaveable { mutableStateOf("") }
 
     fun upsertNote(note: Note) {
         val exists = data.notes.any { it.id == note.id }
@@ -152,6 +162,89 @@ private fun DefaultNotesRoot(
             data.notes + note
         }
         onDataChange(data.copy(notes = notes))
+    }
+
+    fun handleDeepLink(raw: String) {
+        if (raw.isBlank()) return
+        when (val link = parseDeepLink(raw)) {
+            DeepLinkAction.Home -> {
+                selectedTab = 0
+                route = "home"
+            }
+
+            is DeepLinkAction.NewNote -> {
+                val defaultTextFormat = data.settings.defaultFormat.let {
+                    if (it.isOffice) NoteFormat.MARKDOWN else it
+                }
+                val format = link.format ?: defaultTextFormat
+                if (link.title != null || link.body != null) {
+                    val now = currentTimeMillis()
+                    val note = Note(
+                        id = newId(),
+                        title = link.title?.take(80)?.ifEmpty { strings.untitledNote } ?: strings.untitledNote,
+                        content = link.body.orEmpty(),
+                        createdAt = now,
+                        updatedAt = now,
+                        colorIndex = 1,
+                        category = "未分类",
+                        format = if (format.isOffice) NoteFormat.MARKDOWN else format,
+                    )
+                    upsertNote(note)
+                    route = "editor:${note.id}"
+                } else {
+                    route = "new:${format.name}"
+                }
+            }
+
+            is DeepLinkAction.OpenNote -> {
+                val target = link.id?.let { id -> data.notes.firstOrNull { it.id == id && !it.isDeleted } }
+                    ?: link.title?.let { title -> findNoteByWikiTitle(data.notes, title) }
+                if (target != null) {
+                    route = "editor:${target.id}"
+                } else if (link.title != null) {
+                    val now = currentTimeMillis()
+                    val note = Note(
+                        id = newId(),
+                        title = link.title.take(80),
+                        content = "",
+                        createdAt = now,
+                        updatedAt = now,
+                        colorIndex = 1,
+                        category = "未分类",
+                        format = NoteFormat.MARKDOWN,
+                    )
+                    upsertNote(note)
+                    route = "editor:${note.id}"
+                }
+            }
+
+            is DeepLinkAction.Search -> {
+                homeInitialQuery = link.query
+                selectedTab = 0
+                route = "home"
+            }
+
+            is DeepLinkAction.AskAi -> {
+                aiInitialTab = if (link.query.isBlank()) 0 else 1
+                aiInitialQuery = link.query
+                route = "ai"
+            }
+
+            is DeepLinkAction.Route -> route = link.route
+            is DeepLinkAction.ChangeUiStyle -> {
+                onDataChange(data.copy(settings = data.settings.copy(uiStyle = link.style)))
+            }
+
+            DeepLinkAction.Unsupported -> Unit
+        }
+    }
+
+    val currentDeepLinkHandler by rememberUpdatedState(::handleDeepLink)
+    LaunchedEffect(Unit) {
+        DeepLinkBus.links.collect { currentDeepLinkHandler(it) }
+    }
+    LaunchedEffect(initialDeepLink) {
+        if (!initialDeepLink.isNullOrBlank()) handleDeepLink(initialDeepLink)
     }
 
     fun moveToTrash(note: Note) {
@@ -358,6 +451,42 @@ private fun DefaultNotesRoot(
     }
 
     when {
+        route == "ai" -> {
+            AiAssistantScreen(
+                notes = data.notes,
+                actions = actions,
+                initialTab = aiInitialTab,
+                initialQuery = aiInitialQuery,
+                onOpenNote = { id -> route = "editor:$id" },
+                onSaveNewNote = { title, body ->
+                    val now = currentTimeMillis()
+                    val note = Note(
+                        id = newId(),
+                        title = title.ifBlank { strings.untitledNote },
+                        content = body,
+                        createdAt = now,
+                        updatedAt = now,
+                        colorIndex = 1,
+                        category = "未分类",
+                        format = NoteFormat.MARKDOWN,
+                    )
+                    upsertNote(note)
+                    route = "editor:${note.id}"
+                },
+                onApplyToNote = { id, generated, replace ->
+                    val target = data.notes.firstOrNull { it.id == id } ?: return@AiAssistantScreen
+                    val now = currentTimeMillis()
+                    val nextContent = if (replace) {
+                        generated
+                    } else {
+                        target.content + (if (target.content.isBlank()) "" else "\n\n") + generated
+                    }
+                    upsertNote(target.copy(content = nextContent, updatedAt = now))
+                },
+                onBack = { route = "home" },
+            )
+        }
+
         route == "stats" -> {
             StatsScreen(
                 notes = data.notes,
@@ -411,6 +540,7 @@ private fun DefaultNotesRoot(
                 onOpenCalendar = { route = "calendar" },
                 onOpenBackup = { route = "backup" },
                 onOpenDailyJournal = { openDailyJournal() },
+                onOpenAi = { aiInitialTab = 0; aiInitialQuery = ""; route = "ai" },
                 onBack = { route = "home" },
             )
         }
@@ -437,6 +567,7 @@ private fun DefaultNotesRoot(
                 onOpenCalendar = { route = "calendar" },
                 onOpenBackup = { route = "backup" },
                 onOpenDailyJournal = { openDailyJournal() },
+                onOpenAi = { aiInitialTab = 0; aiInitialQuery = ""; route = "ai" },
                 onBack = { route = "home" },
             )
         }
@@ -621,6 +752,8 @@ private fun DefaultNotesRoot(
                 onOpenGraph = { route = "graph" },
                 onOpenCalendar = { route = "calendar" },
                 onOpenDailyJournal = { openDailyJournal() },
+                onOpenAi = { aiInitialTab = 0; aiInitialQuery = ""; route = "ai" },
+                initialQuery = homeInitialQuery,
             )
         }
     }

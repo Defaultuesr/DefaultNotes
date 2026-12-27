@@ -244,4 +244,57 @@ object AppIcons {
             close()
         }
     }.build()
+    val Ai: ImageVector = ImageVector.Builder(
+        name = "Ai",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(12f, 2f)
+            lineTo(13.8f, 8.2f)
+            lineTo(20f, 10f)
+            lineTo(13.8f, 11.8f)
+            lineTo(12f, 18f)
+            lineTo(10.2f, 11.8f)
+            lineTo(4f, 10f)
+            lineTo(10.2f, 8.2f)
+            close()
+            moveTo(18.5f, 16f)
+            lineTo(19.4f, 18.6f)
+            lineTo(22f, 19.5f)
+            lineTo(19.4f, 20.4f)
+            lineTo(18.5f, 23f)
+            lineTo(17.6f, 20.4f)
+            lineTo(15f, 19.5f)
+            lineTo(17.6f, 18.6f)
+            close()
+        }
+    }.build()
+    val Link: ImageVector = ImageVector.Builder(
+        name = "Link",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(10.6f, 13.4f)
+            lineTo(13.4f, 10.6f)
+            lineTo(12f, 9.2f)
+            arcToRelative(3.5f, 3.5f, 0f, isMoreThanHalf = true, isPositiveArc = true, 5f, 5f)
+            lineTo(15.6f, 15.6f)
+            lineTo(17f, 17f)
+            arcToRelative(5.5f, 5.5f, 0f, isMoreThanHalf = true, isPositiveArc = false, -7.8f, -7.8f)
+            close()
+            moveTo(7f, 9.2f)
+            lineTo(8.4f, 10.6f)
+            arcToRelative(3.5f, 3.5f, 0f, isMoreThanHalf = true, isPositiveArc = true, 5f, 5f)
+            lineTo(13.4f, 13.4f)
+            lineTo(12f, 14.8f)
+            arcToRelative(5.5f, 5.5f, 0f, isMoreThanHalf = true, isPositiveArc = false, -7.8f, -7.8f)
+            close()
+        }
+    }.build()
 }

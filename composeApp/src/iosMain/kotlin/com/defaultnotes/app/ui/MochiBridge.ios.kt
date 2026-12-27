@@ -28,6 +28,7 @@ actual fun MochiSettingsScreen(
     onOpenCalendar: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenDailyJournal: () -> Unit,
+    onOpenAi: () -> Unit,
     onBack: () -> Unit,
 ) {
     MochiFallbackSettings(
@@ -41,6 +42,7 @@ actual fun MochiSettingsScreen(
         onOpenCalendar = onOpenCalendar,
         onOpenBackup = onOpenBackup,
         onOpenDailyJournal = onOpenDailyJournal,
+        onOpenAi = onOpenAi,
         onBack = onBack,
     )
 }

@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>一个安静、顺手的本地记事本，也能本地编辑 Office 文档</strong><br/>
-  支持 Miuix、Material 3 与 Mochi 三套界面风格，Android 与 iOS 共用 Compose Multiplatform 界面与业务逻辑。
+  支持 Miuix、Material UI（MUI 规范）与 Mochi 三套界面风格，Android 与 iOS 共用 Compose Multiplatform 界面与业务逻辑。
 </p>
 
 ## 界面预览
@@ -22,8 +22,45 @@
 | <img src="docs/screenshots/focus-mode.png" width="210" /> | <img src="docs/screenshots/link-graph.png" width="210" /> | <img src="docs/screenshots/duplicates.png" width="210" /> |
 | **快捷文本片段（1.7）** | **每日日记与纸张颜色（1.8）** | **智能标签建议（1.8）** |
 | <img src="docs/screenshots/snippets.png" width="210" /> | <img src="docs/screenshots/v18-home.png" width="210" /> | <img src="docs/screenshots/v18-editor.png" width="210" /> |
+| **首页 · Material UI（1.9）** | **设置页 · Material UI（1.9）** | **AI 写作助手（1.9）** |
+| <img src="docs/screenshots/v19-mui-home.png" width="210" /> | <img src="docs/screenshots/v19-mui-settings.png" width="210" /> | <img src="docs/screenshots/v19-mui-ai-write.png" width="210" /> |
+| **AI 知识问答（1.9）** | **AI 关联发现（1.9）** | **Material UI 深色（1.9）** |
+| <img src="docs/screenshots/v19-mui-ai-ask.png" width="210" /> | <img src="docs/screenshots/v19-mui-ai-discover.png" width="210" /> | <img src="docs/screenshots/v19-mui-home-dark.png" width="210" /> |
 
 > 预览图由共享的 Compose Multiplatform 界面离屏渲染生成，与 Android / iOS 运行的是同一套 UI 代码。
+
+## 1.9 新功能
+
+- **离线 AI 助手**：所有计算在本机完成、笔记内容不上传。写作助手提供 10 种操作（智能摘要、润色排版、扩写细化、精简提炼、转为待办、续写引导、拟定标题、提取关键词、正式 / 亲切语气），结果支持复制、追加、替换或存为新笔记；编辑器顶栏同样提供 AI 快捷面板
+- **AI 知识问答**：输入自然语言问题或关键词，按标题 / 标签 / 正文词频与 CJK 二元分词权重检索，返回相关度排序的笔记段落与命中关键词，点击直达原文
+- **AI 关联发现**：基于 TF-IDF 向量余弦相似度计算笔记关联对，自动聚类主题簇、统计高频关键词与「AI 每日回顾」建议；首页新增每日回顾卡片
+- **URL 快捷打开（defaultnotes://）**：Android 与 iOS 均注册自定义 URL Scheme（Android 另支持 `https://defaultnotes.app/...`），可从浏览器、快捷指令、自动化或分享菜单直接打开首页、指定笔记、新建带标题正文的笔记、搜索、AI 助手、日历、任务、设置及切换界面风格；编辑器「更多 → 复制笔记链接」可生成直达链接
+- **Material UI 风格（按 [mui.org.cn](https://mui.org.cn/material-ui/getting-started/) 规范落地）**：设置页第三项由「Material 3」升级为「Material UI」，以 MUI 主题令牌（主色 / 次要色 / 错误色 / 背景 / 纸张 / 文本 / 分割线）、Roboto 取向的 300/400/500/700 字重、8dp 间距网格、4/8dp 圆角与 1/24dp 阴影为基础，提供 contained / outlined / text 按钮变体、Chip、AppBar、Tabs、Card、Outlined TextField 与全局主题覆盖（见下方说明）
+
+### URL 示例
+
+| 链接 | 行为 |
+| --- | --- |
+| `defaultnotes://` / `defaultnotes://home` | 打开首页 |
+| `defaultnotes://note/<笔记ID>` | 打开指定笔记 |
+| `defaultnotes://note?title=标题` | 按标题查找或新建笔记 |
+| `defaultnotes://new?title=标题&body=正文&format=markdown` | 用给定标题与正文新建笔记 |
+| `defaultnotes://search?q=关键词` | 打开首页并自动搜索 |
+| `defaultnotes://ai?q=问题` | 打开 AI 助手并直接检索 |
+| `defaultnotes://calendar` / `tasks` / `settings` / `graph` / `duplicates` / `snippets` / `backup` / `diary` / `stats` | 直达对应页面 |
+| `defaultnotes://theme?style=material` | 切换界面风格（`miuix` / `material` / `mochi`） |
+
+### Material UI 与 Compose 的对应方式
+
+MUI（Material UI v9）是 React 组件库，本项目基于 Compose Multiplatform，因此按其 Getting Started / Installation / Usage / Customization 文档的设计方法在 Kotlin 中原生落地（`ui/MuiKit.kt`）：
+
+| mui.org.cn 方法 | Compose Multiplatform 落地 |
+| --- | --- |
+| `createTheme()` 的 `palette` / `typography` / `shape` / `spacing` | `muiColorScheme()` + `muiTypography()` + `MuiTokens` 注入 `MaterialTheme`（全局主题覆盖） |
+| Roboto 300 / 400 / 500 / 700 排版字重 | `FontFamily.SansSerif` + `MuiTokens.light / regular / medium / bold` 字重映射 |
+| `Button variant="contained" / "outlined" / "text"` | `MuiButtonVariant.CONTAINED / OUTLINED / TEXT`，经 `AppButton` / `AppTextButton` / `AppFab` 全局生效 |
+| `Card`（elevation）、`Chip`、`AppBar`、`Tabs`、`OutlinedTextField` | `MuiCard`、`MuiChip`、`MuiAppBar`、`MuiTabs` 与 MUI 圆角描边输入框 |
+| `CssBaseline` 与全局 `styleOverrides` | `AppTheme` 在 `uiStyle = 1` 时统一替换配色与排版，所有共享页面无需逐个覆写 |
 
 ## 1.8 新功能
 

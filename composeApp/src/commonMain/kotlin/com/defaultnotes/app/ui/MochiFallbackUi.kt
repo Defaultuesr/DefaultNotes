@@ -232,6 +232,7 @@ internal fun MochiFallbackSettings(
     onOpenCalendar: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenDailyJournal: () -> Unit,
+    onOpenAi: () -> Unit,
     onBack: () -> Unit,
 ) {
     val strings = appStrings()

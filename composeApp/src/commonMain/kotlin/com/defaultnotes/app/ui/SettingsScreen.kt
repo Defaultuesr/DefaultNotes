@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -47,6 +48,7 @@ import com.defaultnotes.app.i18n.resolveLanguageCode
 import com.defaultnotes.app.i18n.systemLanguageCode
 import com.defaultnotes.app.i18n.tr
 import com.defaultnotes.app.model.AppSettings
+import com.defaultnotes.app.model.DEEP_LINK_SCHEME
 import com.defaultnotes.app.model.FontScaleLabels
 import com.defaultnotes.app.model.ImportResult
 import com.defaultnotes.app.model.Note
@@ -67,7 +69,7 @@ import com.defaultnotes.app.model.renameCustomCategory
 import com.defaultnotes.app.model.renameTagInNotes
 import kotlinx.coroutines.launch
 
-const val APP_VERSION = "1.8.0"
+const val APP_VERSION = "1.9.0"
 const val MIUIX_VERSION = "0.9.5-rc06"
 
 @Composable
@@ -92,6 +94,7 @@ fun SettingsScreen(
     onOpenCalendar: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
     onOpenDailyJournal: () -> Unit = {},
+    onOpenAi: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val palette = appColors()
@@ -233,7 +236,7 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f),
                     )
                     ThemeOption(
-                        label = "Material 3",
+                        label = "Material UI",
                         selected = settings.uiStyle == 1,
                         onClick = { onSettingsChange(settings.copy(uiStyle = 1)) },
                         modifier = Modifier.weight(1f),
@@ -645,6 +648,15 @@ fun SettingsScreen(
                 AppDivider()
                 Spacer(Modifier.height(14.dp))
                 ActionRow(
+                    title = strings.aiTitle,
+                    subtitle = strings.aiSummary,
+                    buttonText = strings.aiDailyRecapOpen,
+                    onClick = onOpenAi,
+                )
+                Spacer(Modifier.height(14.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
+                ActionRow(
                     title = strings.statsTitle,
                     subtitle = strings.statsSummary,
                     buttonText = strings.statsTitle,
@@ -718,6 +730,44 @@ fun SettingsScreen(
                 )
             }
 
+            Spacer(Modifier.height(18.dp))
+            AppSectionTitle(text = strings.aiUrlTitle)
+            AppCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 22.dp,
+                contentPadding = PaddingValues(18.dp),
+            ) {
+                AppText(text = strings.aiUrlSummary, style = styles.body2, color = palette.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                listOf(
+                    strings.aiUrlExampleNote,
+                    strings.aiUrlExampleNew,
+                    strings.aiUrlExampleSearch,
+                    strings.aiUrlExampleAi,
+                ).forEach { example ->
+                    AppText(
+                        text = example,
+                        style = styles.footnote2,
+                        color = palette.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                AppButton(
+                    onClick = {
+                        actions.copyText("$DEEP_LINK_SCHEME://")
+                        showMessage(strings.aiUrlCopied)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    AppIcon(AppIcons.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    AppText(strings.aiUrlCopyScheme, style = styles.button)
+                }
+            }
+
             Spacer(Modifier.height(14.dp))
             AppSectionTitle(text = strings.aboutSection)
             AppCard(
@@ -736,7 +786,7 @@ fun SettingsScreen(
                 InfoRow(
                     label = strings.uiComponentsLabel,
                     value = when (settings.uiStyle) {
-                        1 -> "Material 3 (1.13.0)"
+                        1 -> "Material UI (mui.org.cn / Compose 1.13.0)"
                         2 -> "Mochi 0.7.0"
                         else -> "Miuix $MIUIX_VERSION"
                     },

@@ -182,12 +182,16 @@ fun AppTheme(
         } else {
             base
         }
-        MaterialTheme(colorScheme = scheme) {
+        val isMui = uiStyle.coerceIn(0, 2) == 1
+        val materialScheme = if (isMui) muiColorScheme(isDark, accentColor) else scheme
+        val materialTypography = if (isMui) muiComposeTypography() else androidx.compose.material3.Typography()
+        MaterialTheme(colorScheme = materialScheme, typography = materialTypography) {
             val wrapped: @Composable () -> Unit = {
                 CompositionLocalProvider(
                     LocalUseMaterial3 provides useMaterial3,
                     LocalUiStyle provides uiStyle.coerceIn(0, 2),
                     LocalAccentColor provides accentColor,
+                    LocalMuiStyle provides isMui,
                 ) {
                     content()
                 }
@@ -203,6 +207,7 @@ fun AppTheme(
 
 data class AppPalette(
     val primary: Color,
+    val secondary: Color = primary,
     val onPrimary: Color,
     val primaryContainer: Color,
     val onPrimaryContainer: Color,
@@ -226,6 +231,7 @@ fun appColors(): AppPalette = when {
         val s = MaterialTheme.colorScheme
         AppPalette(
             primary = s.primary,
+            secondary = s.secondary,
             onPrimary = s.onPrimary,
             primaryContainer = s.primaryContainer,
             onPrimaryContainer = s.onPrimaryContainer,
@@ -243,6 +249,7 @@ fun appColors(): AppPalette = when {
         val s = MiuixTheme.colorScheme
         AppPalette(
             primary = s.primary,
+            secondary = s.secondary,
             onPrimary = s.onPrimary,
             primaryContainer = s.primary.copy(alpha = 0.14f),
             onPrimaryContainer = s.primary,
@@ -273,7 +280,22 @@ data class AppTextStyles(
 )
 
 @Composable
-fun appTextStyles(): AppTextStyles = if (isMaterialUi()) {
+fun appTextStyles(): AppTextStyles = if (isMuiStyle()) {
+    val t = muiTypography()
+    AppTextStyles(
+        title2 = t.h5,
+        title3 = t.h6,
+        title4 = t.subtitle1.copy(fontWeight = MuiTokens.medium),
+        headline1 = t.h5.copy(fontWeight = MuiTokens.bold),
+        headline2 = t.h6.copy(fontWeight = MuiTokens.bold),
+        main = t.body1,
+        body2 = t.body2,
+        footnote1 = t.button,
+        footnote2 = t.caption,
+        paragraph = t.body1,
+        button = t.button,
+    )
+} else if (isMaterialUi()) {
     val t = MaterialTheme.typography
     AppTextStyles(
         title2 = t.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -448,7 +470,13 @@ fun AppSmallTopBar(
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    if (isMaterialUi()) {
+    if (isMuiStyle()) {
+        MuiAppBar(
+            title = title,
+            navigationIcon = navigationIcon,
+            actions = actions,
+        )
+    } else if (isMaterialUi()) {
         androidx.compose.material3.TopAppBar(
             title = {
                 androidx.compose.material3.Text(
@@ -479,7 +507,13 @@ fun AppHomeTopBar(
     subtitle: String,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    if (isMaterialUi()) {
+    if (isMuiStyle()) {
+        MuiAppBar(
+            title = title,
+            subtitle = subtitle,
+            actions = actions,
+        )
+    } else if (isMaterialUi()) {
         androidx.compose.material3.LargeTopAppBar(
             title = {
                 Column {
@@ -543,7 +577,17 @@ fun AppCard(
     colors: AppCardColors = appCardColors(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (isMaterialUi()) {
+    if (isMuiStyle()) {
+        MuiCard(
+            modifier = modifier,
+            onClick = onClick,
+            elevation = MuiTokens.elevationLow,
+            cornerRadius = MuiTokens.borderRadius,
+            contentPadding = PaddingValues(MuiTokens.spacingMd),
+            containerColor = colors.background,
+            content = content,
+        )
+    } else if (isMaterialUi()) {
         val cardColors = CardDefaults.cardColors(
             containerColor = colors.background,
             contentColor = colors.content,
@@ -594,7 +638,21 @@ fun AppButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val palette = appColors()
-    if (isMaterialUi()) {
+    if (isMuiStyle()) {
+        MuiButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            variant = if (primary || danger) MuiButtonVariant.CONTAINED else MuiButtonVariant.OUTLINED,
+            tone = when {
+                danger -> MuiButtonTone.ERROR
+                primary -> MuiButtonTone.PRIMARY
+                else -> MuiButtonTone.PRIMARY
+            },
+            contentPadding = contentPadding,
+            content = content,
+        )
+    } else if (isMaterialUi()) {
         val colors = when {
             danger -> ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -666,7 +724,18 @@ fun AppTextButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    if (isMaterialUi()) {
+    if (isMuiStyle()) {
+        MuiButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            variant = MuiButtonVariant.TEXT,
+            tone = MuiButtonTone.PRIMARY,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            AppText(text = text, style = muiTypography().button, maxLines = 1)
+        }
+    } else if (isMaterialUi()) {
         androidx.compose.material3.TextButton(
             onClick = onClick,
             modifier = modifier,
@@ -770,7 +839,7 @@ fun AppTextField(
             maxLines = maxLines,
             textStyle = textStyle,
             keyboardOptions = keyboardOptions,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(if (isMuiStyle()) MuiTokens.borderRadius else 16.dp),
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = palette.primary,
                 unfocusedBorderColor = palette.outline.copy(alpha = 0.45f),
@@ -824,7 +893,7 @@ fun AppTextFieldValue(
             maxLines = maxLines,
             textStyle = textStyle,
             keyboardOptions = keyboardOptions,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(if (isMuiStyle()) MuiTokens.borderRadius else 16.dp),
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = palette.primary,
                 unfocusedBorderColor = palette.outline.copy(alpha = 0.45f),
@@ -899,9 +968,10 @@ fun AppDialog(
         val styles = appTextStyles()
         Dialog(onDismissRequest = onDismissRequest) {
             androidx.compose.material3.Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(if (isMuiStyle()) 8.dp else 28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 6.dp,
+                shadowElevation = if (isMuiStyle()) 24.dp else 0.dp,
+                tonalElevation = if (isMuiStyle()) 0.dp else 6.dp,
             ) {
                 Column(
                     modifier = Modifier
@@ -941,7 +1011,9 @@ fun AppDialog(
 @Composable
 fun AppNavigationBar(content: @Composable RowScope.() -> Unit) {
     if (isMaterialUi()) {
-        androidx.compose.material3.NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        androidx.compose.material3.NavigationBar(
+            containerColor = if (isMuiStyle()) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+        ) {
             content()
         }
     } else {
@@ -1001,7 +1073,16 @@ fun AppFab(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    if (isMaterialUi()) {
+    if (isMuiStyle()) {
+        MuiButton(
+            onClick = onClick,
+            modifier = modifier,
+            variant = MuiButtonVariant.CONTAINED,
+            tone = MuiButtonTone.PRIMARY,
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+            content = { content() },
+        )
+    } else if (isMaterialUi()) {
         androidx.compose.material3.ExtendedFloatingActionButton(
             onClick = onClick,
             modifier = modifier,

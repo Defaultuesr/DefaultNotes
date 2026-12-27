@@ -553,12 +553,76 @@ data class AppStringsE(
     val smartTagsHint: String,
 )
 
+data class AppStringsF(
+    val aiTitle: String,
+    val aiSummary: String,
+    val aiTabWrite: String,
+    val aiTabAsk: String,
+    val aiTabDiscover: String,
+    val aiInputLabel: String,
+    val aiActionRowLabel: String,
+    val aiRunBtn: String,
+    val aiSaveAsNote: String,
+    val aiEmptyInput: String,
+    val aiResultLabel: String,
+    val aiResultCopied: String,
+    val aiResultApplied: String,
+    val aiSavedAsNote: String,
+    val aiCopyResult: String,
+    val aiAppendNote: String,
+    val aiReplaceNote: String,
+    val aiSummarize: String,
+    val aiPolish: String,
+    val aiExpand: String,
+    val aiShorten: String,
+    val aiChecklist: String,
+    val aiContinue: String,
+    val aiTitleAction: String,
+    val aiKeywords: String,
+    val aiFormal: String,
+    val aiFriendly: String,
+    val aiAskHint: String,
+    val aiAskPlaceholder: String,
+    val aiAskBtn: String,
+    val aiAskNoHits: String,
+    val aiAskHits: String,
+    val aiAskMatchScore: String,
+    val aiDiscoverOverview: String,
+    val aiDiscoverNotes: String,
+    val aiDiscoverWords: String,
+    val aiDiscoverTopics: String,
+    val aiDiscoverPairs: String,
+    val aiDailyRecapTitle: String,
+    val aiDailyRecapHint: String,
+    val aiDailyRecapOpen: String,
+    val aiDiscoverKeywords: String,
+    val aiDiscoverTopicsTitle: String,
+    val aiDiscoverPairsTitle: String,
+    val aiDiscoverNoPairs: String,
+    val aiDiscoverShared: String,
+    val aiEditorEntry: String,
+    val aiEditorSheetTitle: String,
+    val aiUrlTitle: String,
+    val aiUrlSummary: String,
+    val aiUrlExampleNote: String,
+    val aiUrlExampleNew: String,
+    val aiUrlExampleSearch: String,
+    val aiUrlExampleAi: String,
+    val aiUrlCopyScheme: String,
+    val aiUrlCopied: String,
+    val aiShareLink: String,
+    val aiShareLinkCopied: String,
+    val aiUnsupportedLink: String,
+    val aiDeepLinkOpened: String,
+)
+
 data class AppStrings(
     val a: AppStringsA,
     val b: AppStringsB,
     val c: AppStringsC,
     val d: AppStringsD,
     val e: AppStringsE,
+    val f: AppStringsF,
 ) {
     val navNotes: String get() = a.navNotes
     val navFavorites: String get() = a.navFavorites
@@ -1066,6 +1130,66 @@ data class AppStrings(
     val colorFilterSummary: String get() = e.colorFilterSummary
     val smartTagsTitle: String get() = e.smartTagsTitle
     val smartTagsHint: String get() = e.smartTagsHint
+    val aiTitle: String get() = f.aiTitle
+    val aiSummary: String get() = f.aiSummary
+    val aiTabWrite: String get() = f.aiTabWrite
+    val aiTabAsk: String get() = f.aiTabAsk
+    val aiTabDiscover: String get() = f.aiTabDiscover
+    val aiInputLabel: String get() = f.aiInputLabel
+    val aiActionRowLabel: String get() = f.aiActionRowLabel
+    val aiRunBtn: String get() = f.aiRunBtn
+    val aiSaveAsNote: String get() = f.aiSaveAsNote
+    val aiEmptyInput: String get() = f.aiEmptyInput
+    val aiResultLabel: String get() = f.aiResultLabel
+    val aiResultCopied: String get() = f.aiResultCopied
+    val aiResultApplied: String get() = f.aiResultApplied
+    val aiSavedAsNote: String get() = f.aiSavedAsNote
+    val aiCopyResult: String get() = f.aiCopyResult
+    val aiAppendNote: String get() = f.aiAppendNote
+    val aiReplaceNote: String get() = f.aiReplaceNote
+    val aiSummarize: String get() = f.aiSummarize
+    val aiPolish: String get() = f.aiPolish
+    val aiExpand: String get() = f.aiExpand
+    val aiShorten: String get() = f.aiShorten
+    val aiChecklist: String get() = f.aiChecklist
+    val aiContinue: String get() = f.aiContinue
+    val aiTitleAction: String get() = f.aiTitleAction
+    val aiKeywords: String get() = f.aiKeywords
+    val aiFormal: String get() = f.aiFormal
+    val aiFriendly: String get() = f.aiFriendly
+    val aiAskHint: String get() = f.aiAskHint
+    val aiAskPlaceholder: String get() = f.aiAskPlaceholder
+    val aiAskBtn: String get() = f.aiAskBtn
+    val aiAskNoHits: String get() = f.aiAskNoHits
+    val aiAskHits: String get() = f.aiAskHits
+    val aiAskMatchScore: String get() = f.aiAskMatchScore
+    val aiDiscoverOverview: String get() = f.aiDiscoverOverview
+    val aiDiscoverNotes: String get() = f.aiDiscoverNotes
+    val aiDiscoverWords: String get() = f.aiDiscoverWords
+    val aiDiscoverTopics: String get() = f.aiDiscoverTopics
+    val aiDiscoverPairs: String get() = f.aiDiscoverPairs
+    val aiDailyRecapTitle: String get() = f.aiDailyRecapTitle
+    val aiDailyRecapHint: String get() = f.aiDailyRecapHint
+    val aiDailyRecapOpen: String get() = f.aiDailyRecapOpen
+    val aiDiscoverKeywords: String get() = f.aiDiscoverKeywords
+    val aiDiscoverTopicsTitle: String get() = f.aiDiscoverTopicsTitle
+    val aiDiscoverPairsTitle: String get() = f.aiDiscoverPairsTitle
+    val aiDiscoverNoPairs: String get() = f.aiDiscoverNoPairs
+    val aiDiscoverShared: String get() = f.aiDiscoverShared
+    val aiEditorEntry: String get() = f.aiEditorEntry
+    val aiEditorSheetTitle: String get() = f.aiEditorSheetTitle
+    val aiUrlTitle: String get() = f.aiUrlTitle
+    val aiUrlSummary: String get() = f.aiUrlSummary
+    val aiUrlExampleNote: String get() = f.aiUrlExampleNote
+    val aiUrlExampleNew: String get() = f.aiUrlExampleNew
+    val aiUrlExampleSearch: String get() = f.aiUrlExampleSearch
+    val aiUrlExampleAi: String get() = f.aiUrlExampleAi
+    val aiUrlCopyScheme: String get() = f.aiUrlCopyScheme
+    val aiUrlCopied: String get() = f.aiUrlCopied
+    val aiShareLink: String get() = f.aiShareLink
+    val aiShareLinkCopied: String get() = f.aiShareLinkCopied
+    val aiUnsupportedLink: String get() = f.aiUnsupportedLink
+    val aiDeepLinkOpened: String get() = f.aiDeepLinkOpened
 
 }
 

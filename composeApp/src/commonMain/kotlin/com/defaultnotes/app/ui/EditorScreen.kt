@@ -78,6 +78,9 @@ import com.defaultnotes.app.model.formatFocusClock
 import com.defaultnotes.app.model.remainingFocusSeconds
 import com.defaultnotes.app.model.snippetPreview
 import com.defaultnotes.app.model.suggestTagsForNote
+import com.defaultnotes.app.model.AiAction
+import com.defaultnotes.app.model.aiApplyAction
+import com.defaultnotes.app.model.buildNoteDeepLink
 import kotlinx.coroutines.delay
 
 @Suppress("DEPRECATION")
@@ -143,6 +146,7 @@ fun EditorScreen(
     var focusElapsed by remember { mutableIntStateOf(0) }
     var focusStartedAt by remember { mutableStateOf(0L) }
     var showSnippetDialog by remember { mutableStateOf(false) }
+    var showAiDialog by remember { mutableStateOf(false) }
 
     val content = contentValue.text
     val charCount = remember(content) { content.count { !it.isWhitespace() } }
@@ -270,6 +274,9 @@ fun EditorScreen(
                     }
                 },
                 actions = {
+                    AppIconButton(onClick = { showAiDialog = true }) {
+                        AppIcon(imageVector = AppIcons.Ai, contentDescription = strings.aiEditorEntry)
+                    }
                     AppIconButton(onClick = {
                         showFocusMode = !showFocusMode
                         if (showFocusMode) preview = false
@@ -864,6 +871,18 @@ fun EditorScreen(
                 AppButton(
                     onClick = {
                         showMoreDialog = false
+                        actions.copyText(buildNoteDeepLink(noteId))
+                        notice = strings.aiShareLinkCopied
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    AppIcon(AppIcons.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    AppText(strings.aiShareLink)
+                }
+                AppButton(
+                    onClick = {
+                        showMoreDialog = false
                         onDuplicate(buildNote())
                         onBack()
                     },
@@ -1230,6 +1249,112 @@ fun EditorScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+    }
+
+    if (showAiDialog) {
+        AiQuickDialog(
+            text = content,
+            title = title,
+            actions = actions,
+            onApply = { generated, replace ->
+                showAiDialog = false
+                contentValue = TextFieldValue(
+                    if (replace) generated else (content + (if (content.isBlank()) "" else "\n\n") + generated),
+                )
+                notice = strings.aiResultApplied
+            },
+            onDismiss = { showAiDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun AiQuickDialog(
+    text: String,
+    title: String,
+    actions: PlatformActions,
+    onApply: (String, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val strings = appStrings()
+    val styles = appTextStyles()
+    val quickActions = listOf(
+        AiAction.SUMMARIZE, AiAction.POLISH, AiAction.EXPAND,
+        AiAction.SHORTEN, AiAction.CHECKLIST, AiAction.TITLE,
+    )
+    var selected by remember { mutableStateOf(AiAction.SUMMARIZE) }
+    var output by remember { mutableStateOf("") }
+    AppDialog(
+        show = true,
+        title = strings.aiEditorSheetTitle,
+        summary = strings.aiSummary,
+        onDismissRequest = onDismiss,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            quickActions.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                    row.forEach { action ->
+                        val label = when (action) {
+                            AiAction.SUMMARIZE -> strings.aiSummarize
+                            AiAction.POLISH -> strings.aiPolish
+                            AiAction.EXPAND -> strings.aiExpand
+                            AiAction.SHORTEN -> strings.aiShorten
+                            AiAction.CHECKLIST -> strings.aiChecklist
+                            else -> strings.aiTitleAction
+                        }
+                        MuiChip(
+                            text = label,
+                            selected = selected == action,
+                            outlined = selected != action,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                selected = action
+                                output = aiApplyAction(text, action, title).output
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            AppButton(
+                onClick = { output = aiApplyAction(text, selected, title).output },
+                primary = true,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AppText(strings.aiRunBtn, style = styles.button)
+            }
+            if (output.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                AppText(text = strings.aiResultLabel, style = styles.title4)
+                Spacer(Modifier.height(4.dp))
+                AppText(text = output, style = styles.body2)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppButton(
+                        onClick = { actions.copyText(output) },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    ) {
+                        AppText(strings.aiCopyResult, style = styles.footnote1, maxLines = 1)
+                    }
+                    AppButton(
+                        onClick = { onApply(output, true) },
+                        primary = true,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    ) {
+                        AppText(strings.aiReplaceNote, style = styles.footnote1, maxLines = 1)
+                    }
+                    AppButton(
+                        onClick = { onApply(output, false) },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    ) {
+                        AppText(strings.aiAppendNote, style = styles.footnote1, maxLines = 1)
+                    }
+                }
+            }
         }
     }
 }

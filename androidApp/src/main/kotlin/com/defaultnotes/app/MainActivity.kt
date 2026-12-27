@@ -1,5 +1,6 @@
 package com.defaultnotes.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowInsetsControllerCompat
 import com.defaultnotes.app.data.AndroidNoteStorage
 import com.defaultnotes.app.data.AndroidPlatformActions
+import com.defaultnotes.app.model.DeepLinkBus
 
 class MainActivity : ComponentActivity() {
     private val storage by lazy { AndroidNoteStorage(applicationContext) }
@@ -32,8 +34,14 @@ class MainActivity : ComponentActivity() {
                 storage = storage,
                 actions = actions,
                 onDarkThemeChanged = { isDark -> applySystemBars(isDark) },
+                initialDeepLink = intent?.data?.toString(),
             )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.data?.toString()?.let { DeepLinkBus.emit(it) }
     }
 
     private fun applySystemBars(isDark: Boolean) {
