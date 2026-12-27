@@ -229,6 +229,9 @@ internal fun MochiFallbackSettings(
     onOpenGraph: () -> Unit,
     onOpenDuplicates: () -> Unit,
     onOpenSnippets: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenDailyJournal: () -> Unit,
     onBack: () -> Unit,
 ) {
     val strings = appStrings()
@@ -336,9 +339,12 @@ internal fun MochiFallbackSettings(
             item {
                 MochiGroup(header = strings.mochiSectionData) {
                     MochiRow(title = strings.statsTitle, chevron = true, onClick = onOpenStats)
+                    MochiRow(title = strings.calendarTitle, chevron = true, onClick = onOpenCalendar)
+                    MochiRow(title = strings.journalTitle, value = strings.journalCreateBtn, onClick = onOpenDailyJournal)
                     MochiRow(title = strings.graphTitle, chevron = true, onClick = onOpenGraph)
                     MochiRow(title = strings.dupTitle, chevron = true, onClick = onOpenDuplicates)
-                    MochiRow(title = strings.snippetTitle, chevron = true, divider = false, onClick = onOpenSnippets)
+                    MochiRow(title = strings.snippetTitle, chevron = true, onClick = onOpenSnippets)
+                    MochiRow(title = strings.backupTitle, chevron = true, divider = false, onClick = onOpenBackup)
                 }
             }
             item {

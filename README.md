@@ -16,8 +16,22 @@
 | <img src="docs/screenshots/home-light.png" width="210" /> | <img src="docs/screenshots/home-m3.png" width="210" /> | <img src="docs/screenshots/word-editor.png" width="210" /> |
 | **Excel 表格** | **PPT 演示** | **Material 3 设置页** |
 | <img src="docs/screenshots/excel-editor.png" width="210" /> | <img src="docs/screenshots/ppt-editor.png" width="210" /> | <img src="docs/screenshots/settings-m3.png" width="210" /> |
+| **日历视图（1.8）** | **全库备份与恢复（1.8）** | **Mochi 设置页（1.7/1.8）** |
+| <img src="docs/screenshots/v18-calendar.png" width="210" /> | <img src="docs/screenshots/v18-backup.png" width="210" /> | <img src="docs/screenshots/mochi-settings-light.png" width="210" /> |
+| **专注写作（1.7）** | **双向链接图谱（1.7）** | **相似与重复笔记（1.7）** |
+| <img src="docs/screenshots/focus-mode.png" width="210" /> | <img src="docs/screenshots/link-graph.png" width="210" /> | <img src="docs/screenshots/duplicates.png" width="210" /> |
+| **快捷文本片段（1.7）** | **每日日记与纸张颜色（1.8）** | **智能标签建议（1.8）** |
+| <img src="docs/screenshots/snippets.png" width="210" /> | <img src="docs/screenshots/v18-home.png" width="210" /> | <img src="docs/screenshots/v18-editor.png" width="210" /> |
 
 > 预览图由共享的 Compose Multiplatform 界面离屏渲染生成，与 Android / iOS 运行的是同一套 UI 代码。
+
+## 1.8 新功能
+
+- **日历视图**：月历展示每日笔记活跃度强度（按创建 / 编辑口径切换），支持月份前后切换、回到今天、点选日期查看当天笔记并一键跳转编辑
+- **每日日记与连续写作天数**：一键创建或打开以当天日期命名的日记笔记（自带「今日三件小事 / 随手记 / 明日待办」结构），首页与统计页展示当前连续记录天数与最长纪录
+- **全库备份与恢复**：完整 JSON 备份涵盖笔记、设置、自定义分类、模板与文本片段；恢复前展示校验结果和内容统计，支持「合并恢复」与「替换恢复」，替换前自动保存快照可一键撤销
+- **纸张颜色筛选**：首页新增 6 种纸张颜色筛选条，与格式、标签、分类及搜索条件自由组合
+- **智能标签建议**：编辑页根据正文关键词离线推荐最相关的标签，一键添加，无需联网
 
 ## 1.7 新功能
 

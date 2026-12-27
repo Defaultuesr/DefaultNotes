@@ -166,4 +166,82 @@ object AppIcons {
             close()
         }
     }.build()
+    val Calendar: ImageVector = ImageVector.Builder(
+        name = "Calendar",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(6f, 2f)
+            lineTo(8f, 2f)
+            lineTo(8f, 4.5f)
+            lineTo(16f, 4.5f)
+            lineTo(16f, 2f)
+            lineTo(18f, 2f)
+            lineTo(18f, 4.5f)
+            lineTo(20f, 4.5f)
+            lineTo(20f, 20f)
+            lineTo(4f, 20f)
+            lineTo(4f, 4.5f)
+            lineTo(6f, 4.5f)
+            close()
+            moveTo(6f, 7f)
+            lineTo(6f, 9f)
+            lineTo(18f, 9f)
+            lineTo(18f, 7f)
+            close()
+            moveTo(7f, 11f)
+            lineTo(10f, 11f)
+            lineTo(10f, 14f)
+            lineTo(7f, 14f)
+            close()
+            moveTo(11.5f, 11f)
+            lineTo(14.5f, 11f)
+            lineTo(14.5f, 14f)
+            lineTo(11.5f, 14f)
+            close()
+            moveTo(16f, 11f)
+            lineTo(18f, 11f)
+            lineTo(18f, 14f)
+            lineTo(16f, 14f)
+            close()
+        }
+    }.build()
+    val Journal: ImageVector = ImageVector.Builder(
+        name = "Journal",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(5f, 3f)
+            lineTo(19f, 3f)
+            lineTo(19f, 21f)
+            lineTo(5f, 21f)
+            close()
+            moveTo(7.2f, 5.2f)
+            lineTo(7.2f, 18.8f)
+            lineTo(16.8f, 18.8f)
+            lineTo(16.8f, 5.2f)
+            close()
+            moveTo(9f, 8f)
+            lineTo(15f, 8f)
+            lineTo(15f, 9.8f)
+            lineTo(9f, 9.8f)
+            close()
+            moveTo(9f, 11.5f)
+            lineTo(15f, 11.5f)
+            lineTo(15f, 13.3f)
+            lineTo(9f, 13.3f)
+            close()
+            moveTo(9f, 15f)
+            lineTo(13f, 15f)
+            lineTo(13f, 16.8f)
+            lineTo(9f, 16.8f)
+            close()
+        }
+    }.build()
 }

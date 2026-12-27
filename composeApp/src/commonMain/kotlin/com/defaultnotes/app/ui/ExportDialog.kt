@@ -30,9 +30,11 @@ import com.defaultnotes.app.i18n.appStrings
 import com.defaultnotes.app.i18n.tr
 import com.defaultnotes.app.model.AppData
 import com.defaultnotes.app.model.AppSettings
+import com.defaultnotes.app.model.CustomTemplate
 import com.defaultnotes.app.model.Note
+import com.defaultnotes.app.model.Snippet
 import com.defaultnotes.app.model.NoteFormat
-import com.defaultnotes.app.model.backupToJson
+import com.defaultnotes.app.model.serializeFullBackup
 import com.defaultnotes.app.model.detectNoteFormat
 import com.defaultnotes.app.model.exportOffice
 import com.defaultnotes.app.model.noteToHtml
@@ -226,11 +228,23 @@ fun ExportBackupDialog(
     settings: AppSettings,
     notes: List<Note>,
     actions: PlatformActions,
+    customCategories: List<String> = emptyList(),
+    customTemplates: List<CustomTemplate> = emptyList(),
+    snippets: List<Snippet> = emptyList(),
     onDismiss: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
-    val text = remember(settings, notes) {
-        backupToJson(AppData(notes = notes, settings = settings))
+    val text = remember(settings, notes, customCategories, customTemplates, snippets) {
+        serializeFullBackup(
+            AppData(
+                notes = notes,
+                settings = settings,
+                customCategories = customCategories,
+                customTemplates = customTemplates,
+                snippets = snippets,
+            ),
+            APP_VERSION,
+        )
     }
     val strings = appStrings()
     AppDialog(

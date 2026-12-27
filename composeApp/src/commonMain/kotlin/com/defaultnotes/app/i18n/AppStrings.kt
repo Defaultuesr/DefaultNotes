@@ -504,11 +504,61 @@ data class AppStringsD(
     val snippetEditBtn: String,
 )
 
+data class AppStringsE(
+    val calendarTitle: String,
+    val calendarSummary: String,
+    val calendarToday: String,
+    val calendarCreated: String,
+    val calendarUpdated: String,
+    val calendarMonthLabel: String,
+    val calendarWeekdays: List<String>,
+    val calendarDayNotes: String,
+    val calendarEmptyDay: String,
+    val calendarJournalBtn: String,
+    val calendarJournalOpenBtn: String,
+    val calendarMonthTotal: String,
+    val calendarPrevMonth: String,
+    val calendarNextMonth: String,
+    val journalTitle: String,
+    val journalSummary: String,
+    val journalStreak: String,
+    val journalLongestStreak: String,
+    val journalCreateBtn: String,
+    val journalOpenBtn: String,
+    val journalTag: String,
+    val journalCreatedMsg: String,
+    val backupTitle: String,
+    val backupSummary: String,
+    val backupExportSection: String,
+    val backupRestoreSection: String,
+    val backupExportBtn: String,
+    val backupShareBtn: String,
+    val backupPasteLabel: String,
+    val backupPasteClipboardBtn: String,
+    val backupValidateOk: String,
+    val backupValidateFail: String,
+    val backupMergeBtn: String,
+    val backupReplaceBtn: String,
+    val backupReplaceHint: String,
+    val backupMergedMsg: String,
+    val backupReplacedMsg: String,
+    val backupUndoBtn: String,
+    val backupUndoMsg: String,
+    val backupSummaryNotes: String,
+    val backupSummaryExtras: String,
+    val colorFilterTitle: String,
+    val colorNames: List<String>,
+    val colorFilterSummary: String,
+    val smartTagsTitle: String,
+    val smartTagsHint: String,
+)
+
 data class AppStrings(
     val a: AppStringsA,
     val b: AppStringsB,
     val c: AppStringsC,
     val d: AppStringsD,
+    val e: AppStringsE,
 ) {
     val navNotes: String get() = a.navNotes
     val navFavorites: String get() = a.navFavorites
@@ -970,6 +1020,52 @@ data class AppStrings(
     val snippetDeletedMsg: String get() = d.snippetDeletedMsg
     val snippetLimitMsg: String get() = d.snippetLimitMsg
     val snippetEditBtn: String get() = d.snippetEditBtn
+    val calendarTitle: String get() = e.calendarTitle
+    val calendarSummary: String get() = e.calendarSummary
+    val calendarToday: String get() = e.calendarToday
+    val calendarCreated: String get() = e.calendarCreated
+    val calendarUpdated: String get() = e.calendarUpdated
+    val calendarMonthLabel: String get() = e.calendarMonthLabel
+    val calendarWeekdays: List<String> get() = e.calendarWeekdays
+    val calendarDayNotes: String get() = e.calendarDayNotes
+    val calendarEmptyDay: String get() = e.calendarEmptyDay
+    val calendarJournalBtn: String get() = e.calendarJournalBtn
+    val calendarJournalOpenBtn: String get() = e.calendarJournalOpenBtn
+    val calendarMonthTotal: String get() = e.calendarMonthTotal
+    val calendarPrevMonth: String get() = e.calendarPrevMonth
+    val calendarNextMonth: String get() = e.calendarNextMonth
+    val journalTitle: String get() = e.journalTitle
+    val journalSummary: String get() = e.journalSummary
+    val journalStreak: String get() = e.journalStreak
+    val journalLongestStreak: String get() = e.journalLongestStreak
+    val journalCreateBtn: String get() = e.journalCreateBtn
+    val journalOpenBtn: String get() = e.journalOpenBtn
+    val journalTag: String get() = e.journalTag
+    val journalCreatedMsg: String get() = e.journalCreatedMsg
+    val backupTitle: String get() = e.backupTitle
+    val backupSummary: String get() = e.backupSummary
+    val backupExportSection: String get() = e.backupExportSection
+    val backupRestoreSection: String get() = e.backupRestoreSection
+    val backupExportBtn: String get() = e.backupExportBtn
+    val backupShareBtn: String get() = e.backupShareBtn
+    val backupPasteLabel: String get() = e.backupPasteLabel
+    val backupPasteClipboardBtn: String get() = e.backupPasteClipboardBtn
+    val backupValidateOk: String get() = e.backupValidateOk
+    val backupValidateFail: String get() = e.backupValidateFail
+    val backupMergeBtn: String get() = e.backupMergeBtn
+    val backupReplaceBtn: String get() = e.backupReplaceBtn
+    val backupReplaceHint: String get() = e.backupReplaceHint
+    val backupMergedMsg: String get() = e.backupMergedMsg
+    val backupReplacedMsg: String get() = e.backupReplacedMsg
+    val backupUndoBtn: String get() = e.backupUndoBtn
+    val backupUndoMsg: String get() = e.backupUndoMsg
+    val backupSummaryNotes: String get() = e.backupSummaryNotes
+    val backupSummaryExtras: String get() = e.backupSummaryExtras
+    val colorFilterTitle: String get() = e.colorFilterTitle
+    val colorNames: List<String> get() = e.colorNames
+    val colorFilterSummary: String get() = e.colorFilterSummary
+    val smartTagsTitle: String get() = e.smartTagsTitle
+    val smartTagsHint: String get() = e.smartTagsHint
 
 }
 

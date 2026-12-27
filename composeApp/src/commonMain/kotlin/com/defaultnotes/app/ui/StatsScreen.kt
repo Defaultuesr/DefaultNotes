@@ -32,6 +32,8 @@ import com.defaultnotes.app.model.Note
 import com.defaultnotes.app.model.computeWritingStats
 import com.defaultnotes.app.model.datePartsOfEpochDay
 import com.defaultnotes.app.model.epochDayOf
+import com.defaultnotes.app.model.writingStreak
+import com.defaultnotes.app.model.longestWritingStreak
 
 @Composable
 fun StatsScreen(
@@ -113,6 +115,21 @@ fun StatsScreen(
                 label = strings.statsAvgWords,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            Spacer(Modifier.height(10.dp))
+            AppCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 18.dp,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                AppText(
+                    text = tr(strings.journalStreak, writingStreak(notes, currentTimeMillis())) +
+                        "  ·  " + tr(strings.journalLongestStreak, longestWritingStreak(notes)),
+                    style = styles.title4,
+                    color = palette.onSurface,
+                    maxLines = 2,
+                )
+            }
 
             Spacer(Modifier.height(18.dp))
             AppSectionTitle(text = strings.statsActivityTitle)

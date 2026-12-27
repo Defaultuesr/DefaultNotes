@@ -77,6 +77,7 @@ import com.defaultnotes.app.model.focusGoalReached
 import com.defaultnotes.app.model.formatFocusClock
 import com.defaultnotes.app.model.remainingFocusSeconds
 import com.defaultnotes.app.model.snippetPreview
+import com.defaultnotes.app.model.suggestTagsForNote
 import kotlinx.coroutines.delay
 
 @Suppress("DEPRECATION")
@@ -92,6 +93,7 @@ fun EditorScreen(
     onDuplicate: (Note) -> Unit,
     onBack: () -> Unit,
     initialPreview: Boolean = false,
+    initialFocusMode: Boolean = false,
     allNotes: List<Note> = emptyList(),
     onOpenNoteById: ((String) -> Unit)? = null,
     onOpenWikiLink: ((String) -> Unit)? = null,
@@ -136,7 +138,7 @@ fun EditorScreen(
     var replaceInput by remember { mutableStateOf("") }
     var findIndex by remember { mutableIntStateOf(0) }
     var showOutlineDialog by remember { mutableStateOf(false) }
-    var showFocusMode by remember { mutableStateOf(false) }
+    var showFocusMode by remember { mutableStateOf(initialFocusMode) }
     var focusRunning by remember { mutableStateOf(false) }
     var focusElapsed by remember { mutableIntStateOf(0) }
     var focusStartedAt by remember { mutableStateOf(0L) }
@@ -524,6 +526,38 @@ fun EditorScreen(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     AppText(text = strings.addTagShort, style = styles.footnote1)
+                }
+            }
+
+            val suggestedTags = remember(title, contentValue.text, tags) {
+                suggestTagsForNote(
+                    Note(id = noteId, title = title, content = contentValue.text, tags = tags),
+                    limit = 3,
+                )
+            }
+            if (suggestedTags.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    AppText(
+                        text = strings.smartTagsTitle,
+                        style = styles.footnote2,
+                        color = palette.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                    suggestedTags.forEach { suggestion ->
+                        AppTextButton(
+                            text = "+#$suggestion",
+                            onClick = {
+                                tags = (tags + suggestion).distinctBy { it.lowercase() }.take(16)
+                            },
+                        )
+                    }
                 }
             }
 

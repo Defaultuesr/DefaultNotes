@@ -24,5 +24,8 @@ expect fun MochiSettingsScreen(
     onOpenGraph: () -> Unit,
     onOpenDuplicates: () -> Unit,
     onOpenSnippets: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenDailyJournal: () -> Unit,
     onBack: () -> Unit,
 )

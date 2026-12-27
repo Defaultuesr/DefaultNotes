@@ -67,7 +67,7 @@ import com.defaultnotes.app.model.renameCustomCategory
 import com.defaultnotes.app.model.renameTagInNotes
 import kotlinx.coroutines.launch
 
-const val APP_VERSION = "1.7.0"
+const val APP_VERSION = "1.8.0"
 const val MIUIX_VERSION = "0.9.5-rc06"
 
 @Composable
@@ -82,11 +82,16 @@ fun SettingsScreen(
     onImportOffice: (onMessage: (String) -> Unit) -> Unit,
     onNotesChange: (List<Note>) -> Unit = {},
     customCategories: List<String> = emptyList(),
+    customTemplates: List<com.defaultnotes.app.model.CustomTemplate> = emptyList(),
+    snippets: List<com.defaultnotes.app.model.Snippet> = emptyList(),
     onCustomCategoriesChange: (List<String>) -> Unit = {},
     onOpenStats: () -> Unit = {},
     onOpenGraph: () -> Unit = {},
     onOpenDuplicates: () -> Unit = {},
     onOpenSnippets: () -> Unit = {},
+    onOpenCalendar: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
+    onOpenDailyJournal: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val palette = appColors()
@@ -649,6 +654,33 @@ fun SettingsScreen(
                 AppDivider()
                 Spacer(Modifier.height(14.dp))
                 ActionRow(
+                    title = strings.calendarTitle,
+                    subtitle = strings.calendarSummary,
+                    buttonText = strings.calendarToday,
+                    onClick = onOpenCalendar,
+                )
+                Spacer(Modifier.height(14.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
+                ActionRow(
+                    title = strings.journalTitle,
+                    subtitle = strings.journalSummary,
+                    buttonText = strings.journalCreateBtn,
+                    onClick = onOpenDailyJournal,
+                )
+                Spacer(Modifier.height(14.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
+                ActionRow(
+                    title = strings.backupTitle,
+                    subtitle = strings.backupSummary,
+                    buttonText = strings.backupMergeBtn,
+                    onClick = onOpenBackup,
+                )
+                Spacer(Modifier.height(14.dp))
+                AppDivider()
+                Spacer(Modifier.height(14.dp))
+                ActionRow(
                     title = strings.importOfficeRowTitle,
                     subtitle = strings.importOfficeRowSubtitle,
                     buttonText = strings.chooseFileBtn,
@@ -826,6 +858,9 @@ fun SettingsScreen(
                 settings = settings,
                 notes = notes,
                 actions = actions,
+                customCategories = customCategories,
+                customTemplates = customTemplates,
+                snippets = snippets,
                 onDismiss = { showBackupDialog = false },
                 onMessage = { showMessage(it) },
             )

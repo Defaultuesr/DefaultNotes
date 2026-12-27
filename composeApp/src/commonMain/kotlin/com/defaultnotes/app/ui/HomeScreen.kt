@@ -1,6 +1,7 @@
 package com.defaultnotes.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +74,12 @@ import com.defaultnotes.app.model.isOnThisDayNote
 import com.defaultnotes.app.model.reviewPool
 import com.defaultnotes.app.model.searchNotesAdvanced
 import com.defaultnotes.app.model.taskProgress
+import com.defaultnotes.app.model.writingStreak
+import com.defaultnotes.app.model.longestWritingStreak
+import com.defaultnotes.app.model.hasDailyJournalToday
+import com.defaultnotes.app.model.filterNotesByColor
+import com.defaultnotes.app.model.noteColorCounts
+import com.defaultnotes.app.model.NOTE_COLOR_COUNT
 import kotlinx.coroutines.launch
 
 @Composable
@@ -101,6 +108,8 @@ fun HomeScreen(
     categories: List<String> = NoteCategories,
     onOpenStats: () -> Unit = {},
     onOpenGraph: () -> Unit = {},
+    onOpenCalendar: () -> Unit = {},
+    onOpenDailyJournal: () -> Unit = {},
 ) {
     val palette = appColors()
     val styles = appTextStyles()
@@ -115,6 +124,7 @@ fun HomeScreen(
 
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedColor by rememberSaveable { mutableIntStateOf(-1) }
     var reviewSeed by rememberSaveable { mutableIntStateOf(0) }
     var reviewExcludeId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<Note?>(null) }
@@ -181,13 +191,18 @@ fun HomeScreen(
     } else {
         tagFilteredNotes
     }
+    val colorFilteredNotes = if (selectedColor in 0 until NOTE_COLOR_COUNT && selectedTab != 2) {
+        filterNotesByColor(categoryFilteredNotes, selectedColor)
+    } else {
+        categoryFilteredNotes
+    }
     val filteredNotes = if (selectedTab != 2 && query.isNotEmpty()) {
         if (parsedQuery.isStructured) {
-            categoryFilteredNotes.filter { note ->
+            colorFilteredNotes.filter { note ->
                 searchNotesAdvanced(listOf(note), query, strings.untitledNote).isNotEmpty()
             }
         } else {
-            categoryFilteredNotes.filter { note ->
+            colorFilteredNotes.filter { note ->
                 val searchable = if (note.office != null && note.format.isOffice) {
                     note.content + "\n" + officeToPlainText(note.format, note.office)
                 } else {
@@ -200,7 +215,7 @@ fun HomeScreen(
             }
         }
     } else {
-        categoryFilteredNotes
+        colorFilteredNotes
     }
     val pinnedNotes = if (selectedTab == 2) {
         emptyList()
@@ -276,6 +291,9 @@ fun HomeScreen(
                         }
                         AppIconButton(onClick = { showSortDialog = true }) {
                             AppIcon(imageVector = AppIcons.Sort, contentDescription = strings.sort)
+                        }
+                        AppIconButton(onClick = onOpenCalendar) {
+                            AppIcon(imageVector = AppIcons.Calendar, contentDescription = strings.calendarTitle)
                         }
                         AppIconButton(onClick = onOpenGraph) {
                             AppIcon(imageVector = AppIcons.Graph, contentDescription = strings.graphTitle)
@@ -451,6 +469,68 @@ fun HomeScreen(
                             color = palette.onSurfaceVariant,
                             maxLines = 2,
                         )
+                    }
+                }
+            }
+
+            if (selectedTab != 2 && !selectionMode) {
+                item(key = "daily-journal-entry") {
+                    val journalNow = currentTimeMillis()
+                    val streak = remember(notes, journalNow / 86_400_000L) { writingStreak(notes, journalNow) }
+                    val hasToday = remember(notes, journalNow / 86_400_000L) { hasDailyJournalToday(notes, journalNow) }
+                    AppCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onOpenCalendar,
+                        cornerRadius = 20.dp,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        colors = appCardColors(color = palette.primary.copy(alpha = 0.10f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.primary.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AppIcon(
+                                    imageVector = AppIcons.Journal,
+                                    contentDescription = null,
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                AppText(
+                                    text = strings.journalTitle,
+                                    style = styles.title4,
+                                    color = palette.onSurface,
+                                    maxLines = 1,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                AppText(
+                                    text = tr(strings.journalStreak, streak),
+                                    style = styles.footnote2,
+                                    color = palette.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            AppButton(
+                                onClick = onOpenDailyJournal,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                            ) {
+                                AppText(
+                                    if (hasToday) strings.journalOpenBtn else strings.journalCreateBtn,
+                                    style = styles.footnote1,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -650,6 +730,53 @@ fun HomeScreen(
                 }
             }
 
+            if (selectedTab != 2) {
+                item(key = "color-filter") {
+                    val colorCounts = remember(activeNotes) { noteColorCounts(activeNotes) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TagChip(
+                            label = strings.all,
+                            selected = selectedColor == -1,
+                            onClick = { selectedColor = -1 },
+                        )
+                        strings.colorNames.forEachIndexed { index, name ->
+                            val color = NotePapers[index.coerceIn(0, NotePapers.lastIndex)].accentLight
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(
+                                        if (selectedColor == index) palette.primary.copy(alpha = 0.16f)
+                                        else palette.surfaceVariant.copy(alpha = 0.5f),
+                                    )
+                                    .clickable { selectedColor = if (selectedColor == index) -1 else index }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(color),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                AppText(
+                                    text = name,
+                                    style = styles.footnote2,
+                                    color = if (selectedColor == index) palette.primary else palette.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             if (filteredNotes.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
@@ -657,6 +784,7 @@ fun HomeScreen(
                         hasQuery = query.isNotEmpty(),
                         hasTagFilter = (selectedTag != null && selectedTab != 2) ||
                             (selectedCategory != null && selectedTab != 2) ||
+                            (selectedColor >= 0 && selectedTab != 2) ||
                             (formatFilter != 0 && selectedTab != 2),
                         onNewNote = { showCreateDialog = true },
                         onClearSearch = {
@@ -666,6 +794,7 @@ fun HomeScreen(
                         onClearTag = {
                             selectedTag = null
                             selectedCategory = null
+                            selectedColor = -1
                             formatFilter = 0
                         },
                     )

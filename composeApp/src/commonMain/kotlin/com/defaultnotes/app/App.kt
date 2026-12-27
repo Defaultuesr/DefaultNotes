@@ -42,7 +42,14 @@ import com.defaultnotes.app.model.allCategories
 import com.defaultnotes.app.model.MAX_SNIPPETS
 import com.defaultnotes.app.model.removeSnippet
 import com.defaultnotes.app.model.replaceSnippet
+import com.defaultnotes.app.model.dailyJournalBody
+import com.defaultnotes.app.model.dailyJournalTitle
+import com.defaultnotes.app.model.findDailyJournal
+import com.defaultnotes.app.model.mergeFullBackup
+import com.defaultnotes.app.model.parseFullBackup
 import com.defaultnotes.app.ui.AppTheme
+import com.defaultnotes.app.ui.BackupScreen
+import com.defaultnotes.app.ui.CalendarScreen
 import com.defaultnotes.app.ui.DuplicatesScreen
 import com.defaultnotes.app.ui.LinkGraphScreen
 import com.defaultnotes.app.ui.MochiSettingsScreen
@@ -135,6 +142,7 @@ private fun DefaultNotesRoot(
     }
     var route by rememberSaveable { mutableStateOf("home") }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var rollbackSnapshot by remember { mutableStateOf<AppData?>(null) }
 
     fun upsertNote(note: Note) {
         val exists = data.notes.any { it.id == note.id }
@@ -248,8 +256,31 @@ private fun DefaultNotesRoot(
 
     fun importBackup(text: String): ImportResult {
         val parsed = parseBackup(text) ?: return ImportResult(error = strings.backupInvalidMsg)
-        if (parsed.notes.isEmpty()) return ImportResult(error = strings.backupEmptyMsg)
-        return mergeImported(parsed.notes)
+        val notes = parseFullBackup(text)?.data?.notes ?: parsed.notes
+        if (notes.isEmpty()) return ImportResult(error = strings.backupEmptyMsg)
+        return mergeImported(notes)
+    }
+
+    fun openDailyJournal() {
+        val now = currentTimeMillis()
+        val existing = findDailyJournal(data.notes, now)
+        if (existing != null) {
+            route = "editor:${existing.id}"
+            return
+        }
+        val note = Note(
+            id = newId(),
+            title = dailyJournalTitle(now),
+            content = dailyJournalBody(now),
+            createdAt = now,
+            updatedAt = now,
+            colorIndex = 3,
+            category = allCategories(data.customCategories).firstOrNull { it == "生活" } ?: "未分类",
+            format = NoteFormat.MARKDOWN,
+            tags = listOf(strings.journalTag),
+        )
+        upsertNote(note)
+        route = "editor:${note.id}"
     }
 
     fun launchOfficeImport(onMessage: (String) -> Unit) {
@@ -334,6 +365,38 @@ private fun DefaultNotesRoot(
             )
         }
 
+        route == "calendar" -> {
+            CalendarScreen(
+                notes = data.notes,
+                onOpenNote = { id -> route = "editor:$id" },
+                onOpenDailyJournal = { openDailyJournal() },
+                onBack = { route = "home" },
+            )
+        }
+
+        route == "backup" -> {
+            BackupScreen(
+                data = data,
+                actions = actions,
+                canUndo = rollbackSnapshot != null,
+                onMerge = { incoming ->
+                    onDataChange(mergeFullBackup(data, incoming))
+                    rollbackSnapshot = null
+                },
+                onReplace = { incoming ->
+                    rollbackSnapshot = data
+                    onDataChange(incoming.copy())
+                },
+                onUndo = {
+                    rollbackSnapshot?.let { snapshot ->
+                        onDataChange(snapshot)
+                        rollbackSnapshot = null
+                    }
+                },
+                onBack = { route = "home" },
+            )
+        }
+
         route == "settings" && data.settings.uiStyle == 2 -> {
             MochiSettingsScreen(
                 settings = data.settings,
@@ -345,6 +408,9 @@ private fun DefaultNotesRoot(
                 onOpenGraph = { route = "graph" },
                 onOpenDuplicates = { route = "duplicates" },
                 onOpenSnippets = { route = "snippets" },
+                onOpenCalendar = { route = "calendar" },
+                onOpenBackup = { route = "backup" },
+                onOpenDailyJournal = { openDailyJournal() },
                 onBack = { route = "home" },
             )
         }
@@ -361,11 +427,16 @@ private fun DefaultNotesRoot(
                 onImportOffice = { callback -> launchOfficeImport(callback) },
                 onNotesChange = { onDataChange(data.copy(notes = it)) },
                 customCategories = data.customCategories,
+                customTemplates = data.customTemplates,
+                snippets = data.snippets,
                 onCustomCategoriesChange = { onDataChange(data.copy(customCategories = it)) },
                 onOpenStats = { route = "stats" },
                 onOpenGraph = { route = "graph" },
                 onOpenDuplicates = { route = "duplicates" },
                 onOpenSnippets = { route = "snippets" },
+                onOpenCalendar = { route = "calendar" },
+                onOpenBackup = { route = "backup" },
+                onOpenDailyJournal = { openDailyJournal() },
                 onBack = { route = "home" },
             )
         }
@@ -548,6 +619,8 @@ private fun DefaultNotesRoot(
                 categories = allCategories(data.customCategories),
                 onOpenStats = { route = "stats" },
                 onOpenGraph = { route = "graph" },
+                onOpenCalendar = { route = "calendar" },
+                onOpenDailyJournal = { openDailyJournal() },
             )
         }
     }
