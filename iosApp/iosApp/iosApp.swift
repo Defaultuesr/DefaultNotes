@@ -11,7 +11,7 @@ struct DefaultNotesApp: App {
                 .onOpenURL { url in
                     let raw = url.absoluteString
                     LaunchLinkStore.shared.pending = raw
-                    handleIncomingDeepLink(uri: raw)
+                    Main_iosKt.handleIncomingDeepLink(uri: raw)
                 }
         }
     }
