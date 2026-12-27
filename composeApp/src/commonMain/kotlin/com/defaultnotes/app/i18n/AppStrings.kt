@@ -616,6 +616,83 @@ data class AppStringsF(
     val aiDeepLinkOpened: String,
 )
 
+data class AppStringsG(
+    val v20SectionTitle: String,
+    val v20SectionSummary: String,
+    val v20Badge: String,
+    val homeReviewEntry: String,
+    val homeTimelineEntry: String,
+    val homeDigestEntry: String,
+    val searchSemanticBtn: String,
+    val searchKeywordBtn: String,
+    val semanticHint: String,
+    val semanticResults: String,
+    val semanticScore: String,
+    val semanticMatched: String,
+    val semanticEmpty: String,
+    val cardsTitle: String,
+    val reviewSummary: String,
+    val reviewTabStudy: String,
+    val reviewTabCards: String,
+    val reviewDue: String,
+    val reviewTodayDone: String,
+    val reviewMastered: String,
+    val reviewNewCards: String,
+    val reviewGenerateBtn: String,
+    val reviewGenerated: String,
+    val reviewNoCards: String,
+    val reviewNoDue: String,
+    val reviewFrontLabel: String,
+    val reviewBackLabel: String,
+    val reviewFlipBtn: String,
+    val reviewSourceLabel: String,
+    val reviewGradeAgain: String,
+    val reviewGradeHard: String,
+    val reviewGradeGood: String,
+    val reviewGradeEasy: String,
+    val reviewNextInterval: String,
+    val reviewDeleteCard: String,
+    val reviewStreak: String,
+    val reviewAllCaughtUp: String,
+    val reviewCardCount: String,
+    val reviewGenerateHint: String,
+    val digestTitle: String,
+    val digestSummary: String,
+    val digestSelectHint: String,
+    val digestSelectAll: String,
+    val digestSelected: String,
+    val digestGenerateBtn: String,
+    val digestEmpty: String,
+    val digestOverview: String,
+    val digestKeyPoints: String,
+    val digestTopics: String,
+    val digestKeywords: String,
+    val digestOpenTasks: String,
+    val digestTimeline: String,
+    val digestNoTasks: String,
+    val digestSaveNote: String,
+    val digestSaved: String,
+    val digestCopied: String,
+    val digestCopy: String,
+    val digestScopeTag: String,
+    val digestScopeAll: String,
+    val digestSpan: String,
+    val timelineTitle: String,
+    val timelineSummary: String,
+    val timelineFilterAll: String,
+    val timelineFilterCreated: String,
+    val timelineFilterEdited: String,
+    val timelineFilterJournal: String,
+    val timelineFilterTasks: String,
+    val timelineCreatedEvent: String,
+    val timelineEditedEvent: String,
+    val timelineJournalEvent: String,
+    val timelineTaskEvent: String,
+    val timelineToday: String,
+    val timelineEmpty: String,
+    val v20UrlExamples: String,
+)
+
 data class AppStrings(
     val a: AppStringsA,
     val b: AppStringsB,
@@ -623,6 +700,7 @@ data class AppStrings(
     val d: AppStringsD,
     val e: AppStringsE,
     val f: AppStringsF,
+    val g: AppStringsG,
 ) {
     val navNotes: String get() = a.navNotes
     val navFavorites: String get() = a.navFavorites
@@ -1191,5 +1269,79 @@ data class AppStrings(
     val aiUnsupportedLink: String get() = f.aiUnsupportedLink
     val aiDeepLinkOpened: String get() = f.aiDeepLinkOpened
 
+    val v20SectionTitle: String get() = g.v20SectionTitle
+    val v20SectionSummary: String get() = g.v20SectionSummary
+    val v20Badge: String get() = g.v20Badge
+    val homeReviewEntry: String get() = g.homeReviewEntry
+    val homeTimelineEntry: String get() = g.homeTimelineEntry
+    val homeDigestEntry: String get() = g.homeDigestEntry
+    val searchSemanticBtn: String get() = g.searchSemanticBtn
+    val searchKeywordBtn: String get() = g.searchKeywordBtn
+    val semanticHint: String get() = g.semanticHint
+    val semanticResults: String get() = g.semanticResults
+    val semanticScore: String get() = g.semanticScore
+    val semanticMatched: String get() = g.semanticMatched
+    val semanticEmpty: String get() = g.semanticEmpty
+    val cardsTitle: String get() = g.cardsTitle
+    val reviewSummary: String get() = g.reviewSummary
+    val reviewTabStudy: String get() = g.reviewTabStudy
+    val reviewTabCards: String get() = g.reviewTabCards
+    val reviewDue: String get() = g.reviewDue
+    val reviewTodayDone: String get() = g.reviewTodayDone
+    val reviewMastered: String get() = g.reviewMastered
+    val reviewNewCards: String get() = g.reviewNewCards
+    val reviewGenerateBtn: String get() = g.reviewGenerateBtn
+    val reviewGenerated: String get() = g.reviewGenerated
+    val reviewNoCards: String get() = g.reviewNoCards
+    val reviewNoDue: String get() = g.reviewNoDue
+    val reviewFrontLabel: String get() = g.reviewFrontLabel
+    val reviewBackLabel: String get() = g.reviewBackLabel
+    val reviewFlipBtn: String get() = g.reviewFlipBtn
+    val reviewSourceLabel: String get() = g.reviewSourceLabel
+    val reviewGradeAgain: String get() = g.reviewGradeAgain
+    val reviewGradeHard: String get() = g.reviewGradeHard
+    val reviewGradeGood: String get() = g.reviewGradeGood
+    val reviewGradeEasy: String get() = g.reviewGradeEasy
+    val reviewNextInterval: String get() = g.reviewNextInterval
+    val reviewDeleteCard: String get() = g.reviewDeleteCard
+    val reviewStreak: String get() = g.reviewStreak
+    val reviewAllCaughtUp: String get() = g.reviewAllCaughtUp
+    val reviewCardCount: String get() = g.reviewCardCount
+    val reviewGenerateHint: String get() = g.reviewGenerateHint
+    val digestTitle: String get() = g.digestTitle
+    val digestSummary: String get() = g.digestSummary
+    val digestSelectHint: String get() = g.digestSelectHint
+    val digestSelectAll: String get() = g.digestSelectAll
+    val digestSelected: String get() = g.digestSelected
+    val digestGenerateBtn: String get() = g.digestGenerateBtn
+    val digestEmpty: String get() = g.digestEmpty
+    val digestOverview: String get() = g.digestOverview
+    val digestKeyPoints: String get() = g.digestKeyPoints
+    val digestTopics: String get() = g.digestTopics
+    val digestKeywords: String get() = g.digestKeywords
+    val digestOpenTasks: String get() = g.digestOpenTasks
+    val digestTimeline: String get() = g.digestTimeline
+    val digestNoTasks: String get() = g.digestNoTasks
+    val digestSaveNote: String get() = g.digestSaveNote
+    val digestSaved: String get() = g.digestSaved
+    val digestCopied: String get() = g.digestCopied
+    val digestCopy: String get() = g.digestCopy
+    val digestScopeTag: String get() = g.digestScopeTag
+    val digestScopeAll: String get() = g.digestScopeAll
+    val digestSpan: String get() = g.digestSpan
+    val timelineTitle: String get() = g.timelineTitle
+    val timelineSummary: String get() = g.timelineSummary
+    val timelineFilterAll: String get() = g.timelineFilterAll
+    val timelineFilterCreated: String get() = g.timelineFilterCreated
+    val timelineFilterEdited: String get() = g.timelineFilterEdited
+    val timelineFilterJournal: String get() = g.timelineFilterJournal
+    val timelineFilterTasks: String get() = g.timelineFilterTasks
+    val timelineCreatedEvent: String get() = g.timelineCreatedEvent
+    val timelineEditedEvent: String get() = g.timelineEditedEvent
+    val timelineJournalEvent: String get() = g.timelineJournalEvent
+    val timelineTaskEvent: String get() = g.timelineTaskEvent
+    val timelineToday: String get() = g.timelineToday
+    val timelineEmpty: String get() = g.timelineEmpty
+    val v20UrlExamples: String get() = g.v20UrlExamples
 }
 

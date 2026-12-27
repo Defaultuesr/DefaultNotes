@@ -106,6 +106,8 @@ data class AppData(
     val customTemplates: List<CustomTemplate> = emptyList(),
     val customCategories: List<String> = emptyList(),
     val snippets: List<Snippet> = emptyList(),
+    val reviewCards: List<ReviewCard> = emptyList(),
+    val reviewLogs: List<ReviewLog> = emptyList(),
 )
 
 data class ImportResult(

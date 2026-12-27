@@ -74,6 +74,7 @@ sealed interface DeepLinkAction {
     data class OpenNote(val id: String?, val title: String?) : DeepLinkAction
     data class Search(val query: String) : DeepLinkAction
     data class AskAi(val query: String) : DeepLinkAction
+    data class Semantic(val query: String) : DeepLinkAction
     data class Route(val route: String) : DeepLinkAction
     data class ChangeUiStyle(val style: Int) : DeepLinkAction
 }
@@ -139,6 +140,7 @@ fun parseDeepLink(raw: String?): DeepLinkAction {
         }
 
         "search", "find" -> DeepLinkAction.Search(params["q"] ?: params["query"] ?: segments.getOrNull(1) ?: "")
+        "semantic", "meaning" -> DeepLinkAction.Semantic(params["q"] ?: params["query"] ?: segments.getOrNull(1) ?: "")
         "ai", "assistant" -> DeepLinkAction.AskAi(params["q"] ?: params["query"] ?: "")
         "theme", "style" -> {
             val style = when (params["style"]?.lowercase()) {
@@ -150,8 +152,12 @@ fun parseDeepLink(raw: String?): DeepLinkAction {
             if (style < 0) DeepLinkAction.Route("settings") else DeepLinkAction.ChangeUiStyle(style)
         }
 
-        "calendar", "tasks", "settings", "graph", "duplicates", "snippets", "backup", "diary", "stats" ->
-            DeepLinkAction.Route(head)
+        "calendar", "tasks", "settings", "graph", "duplicates", "snippets", "backup", "diary", "stats",
+        "review", "cards", "timeline", "digest" ->
+            DeepLinkAction.Route(when (head) {
+                "cards" -> "review"
+                else -> head
+            })
 
         else -> DeepLinkAction.Unsupported
     }
@@ -163,6 +169,8 @@ fun buildNewNoteDeepLink(title: String, body: String = "", format: NoteFormat = 
     "$DEEP_LINK_SCHEME://new?format=${format.name.lowercase()}&title=${urlEncode(title)}&body=${urlEncode(body)}"
 
 fun buildSearchDeepLink(query: String): String = "$DEEP_LINK_SCHEME://search?q=${urlEncode(query)}"
+
+fun buildSemanticDeepLink(query: String): String = "$DEEP_LINK_SCHEME://semantic?q=${urlEncode(query)}"
 
 /** Emits incoming deep links from platform entry points to the shared Compose root. */
 object DeepLinkBus {

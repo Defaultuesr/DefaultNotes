@@ -26,8 +26,34 @@
 | <img src="docs/screenshots/v19-mui-home.png" width="210" /> | <img src="docs/screenshots/v19-mui-settings.png" width="210" /> | <img src="docs/screenshots/v19-mui-ai-write.png" width="210" /> |
 | **AI 知识问答（1.9）** | **AI 关联发现（1.9）** | **Material UI 深色（1.9）** |
 | <img src="docs/screenshots/v19-mui-ai-ask.png" width="210" /> | <img src="docs/screenshots/v19-mui-ai-discover.png" width="210" /> | <img src="docs/screenshots/v19-mui-home-dark.png" width="210" /> |
+| **首页 · 2.0 知识引擎** | **语义检索（2.0）** | **知识卡片复习（2.0）** |
+| <img src="docs/screenshots/v20-home.png" width="210" /> | <img src="docs/screenshots/v20-semantic.png" width="210" /> | <img src="docs/screenshots/v20-review.png" width="210" /> |
+| **卡片库（2.0）** | **多笔记汇编（2.0）** | **汇编结果（2.0）** |
+| <img src="docs/screenshots/v20-review-library.png" width="210" /> | <img src="docs/screenshots/v20-digest.png" width="210" /> | <img src="docs/screenshots/v20-digest-report.png" width="210" /> |
+| **全局时间线（2.0）** | **设置页 · 2.0 入口** | **首页深色 · 2.0** |
+| <img src="docs/screenshots/v20-timeline.png" width="210" /> | <img src="docs/screenshots/v20-settings.png" width="210" /> | <img src="docs/screenshots/v20-home-dark.png" width="210" /> |
 
 > 预览图由共享的 Compose Multiplatform 界面离屏渲染生成，与 Android / iOS 运行的是同一套 UI 代码。
+
+## 2.0 新功能
+
+> 主题：**从记录到理解与掌握** —— 全本机知识引擎升级，笔记内容始终不上传。
+
+- **离线语义检索**：首页搜索栏新增「语义 / 关键词」切换。基于 CJK 二元/三元分词 + 词项共现扩展 + TF-IDF 稀疏向量余弦相似度，即使没有完全一致的关键词也能按含义召回相关笔记，展示相关度百分比与命中概念，点击直达原文
+- **知识卡片与间隔重复复习（SM-2）**：自动从标题、章节与 `问：/答：`、`Q:/A:` 问答行生成卡片（每篇最多 4 张，总量上限 300 张），支持「重来 / 困难 / 良好 / 简单」四档评分并按遗忘曲线排程；提供今日待复习、今日已复习、已掌握与连续复习天数统计，以及卡片库管理与删除；卡片与复习记录纳入全库备份与合并
+- **多笔记汇编（Digest）**：按标签筛选或手动勾选多篇笔记，一键在本机合成结构化 Markdown 报告，包含汇编概览、核心要点、高频关键词、主题聚类、跨笔记待办汇总与内容时间线；可复制或直接保存为新笔记
+- **全局时间线**：按日期聚合全部笔记的新建、编辑、每日日记与任务完成事件，支持类型筛选与点击直达来源笔记
+- **URL Scheme 2.0 扩展**：新增 `defaultnotes://review`、`defaultnotes://timeline`、`defaultnotes://digest` 与 `defaultnotes://semantic?q=关键词`，并兼容 `cards` 别名与 `https://defaultnotes.app/...`
+- **六语言文案同步**：新增 74 项 2.0 文案，简中 / 繁中 / English / 日本語 / 한국어 / Español 全部补齐并通过占位符一致性校验（639 字段 × 6 语言）
+
+### 2.0 URL 示例
+
+| 链接 | 行为 |
+| --- | --- |
+| `defaultnotes://review` / `cards` | 打开知识卡片复习 |
+| `defaultnotes://timeline` | 打开全局时间线 |
+| `defaultnotes://digest` | 打开多笔记汇编 |
+| `defaultnotes://semantic?q=关键词` | 打开首页并进入语义检索模式 |
 
 ## 1.9 新功能
 

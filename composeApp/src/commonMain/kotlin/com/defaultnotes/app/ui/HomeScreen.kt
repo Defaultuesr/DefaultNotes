@@ -112,7 +112,11 @@ fun HomeScreen(
     onOpenCalendar: () -> Unit = {},
     onOpenDailyJournal: () -> Unit = {},
     onOpenAi: () -> Unit = {},
+    onOpenReview: () -> Unit = {},
+    onOpenTimeline: () -> Unit = {},
+    onOpenDigest: () -> Unit = {},
     initialQuery: String = "",
+    initialSemantic: Boolean = false,
 ) {
     val palette = appColors()
     val styles = appTextStyles()
@@ -123,13 +127,15 @@ fun HomeScreen(
 
     var searchActive by rememberSaveable { mutableStateOf(initialQuery.isNotEmpty()) }
     var queryText by rememberSaveable { mutableStateOf(initialQuery) }
+    var semanticMode by rememberSaveable { mutableStateOf(initialSemantic) }
     val query = queryText.trim()
 
-    LaunchedEffect(initialQuery) {
+    LaunchedEffect(initialQuery, initialSemantic) {
         if (initialQuery.isNotEmpty()) {
             queryText = initialQuery
             searchActive = true
         }
+        if (initialSemantic) semanticMode = true
     }
 
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
@@ -206,8 +212,17 @@ fun HomeScreen(
     } else {
         categoryFilteredNotes
     }
+    val semanticHits = remember(colorFilteredNotes, query, semanticMode, selectedTab) {
+        if (semanticMode && query.isNotEmpty() && selectedTab != 2) {
+            com.defaultnotes.app.model.semanticSearch(colorFilteredNotes, query, 10)
+        } else {
+            emptyList()
+        }
+    }
     val filteredNotes = if (selectedTab != 2 && query.isNotEmpty()) {
-        if (parsedQuery.isStructured) {
+        if (semanticMode) {
+            semanticHits.map { it.note }
+        } else if (parsedQuery.isStructured) {
             colorFilteredNotes.filter { note ->
                 searchNotesAdvanced(listOf(note), query, strings.untitledNote).isNotEmpty()
             }
@@ -477,13 +492,86 @@ fun HomeScreen(
                                 )
                             },
                         )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MuiChip(
+                                text = strings.searchSemanticBtn,
+                                selected = semanticMode,
+                                onClick = { semanticMode = true },
+                            )
+                            MuiChip(
+                                text = strings.searchKeywordBtn,
+                                selected = !semanticMode,
+                                onClick = { semanticMode = false },
+                            )
+                        }
                         Spacer(Modifier.height(4.dp))
-                        AppText(
-                            text = strings.searchSyntaxHint,
-                            style = styles.footnote2,
-                            color = palette.onSurfaceVariant,
-                            maxLines = 2,
-                        )
+                        if (semanticMode) {
+                            AppText(
+                                text = strings.semanticHint,
+                                style = styles.footnote2,
+                                color = palette.onSurfaceVariant,
+                                maxLines = 2,
+                            )
+                            if (query.isNotEmpty()) {
+                                Spacer(Modifier.height(6.dp))
+                                AppText(
+                                    text = tr(strings.semanticResults, semanticHits.size),
+                                    style = styles.footnote2,
+                                    color = palette.primary,
+                                )
+                                semanticHits.take(3).forEach { hit ->
+                                    AppCard(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                        cornerRadius = 12.dp,
+                                        contentPadding = PaddingValues(10.dp),
+                                        onClick = { onOpenNote(hit.note) },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            AppText(
+                                                text = hit.note.displayTitle,
+                                                style = styles.body2,
+                                                modifier = Modifier.weight(1f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            AppText(
+                                                text = tr(strings.semanticScore, hit.scorePercent),
+                                                style = styles.footnote2,
+                                                color = palette.primary,
+                                            )
+                                        }
+                                        if (hit.matchedTerms.isNotEmpty()) {
+                                            AppText(
+                                                text = tr(strings.semanticMatched, hit.matchedTerms.joinToString("、")),
+                                                style = styles.footnote2,
+                                                color = palette.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                                if (semanticHits.isEmpty()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    AppText(
+                                        text = strings.semanticEmpty,
+                                        style = styles.footnote2,
+                                        color = palette.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        } else {
+                            AppText(
+                                text = strings.searchSyntaxHint,
+                                style = styles.footnote2,
+                                color = palette.onSurfaceVariant,
+                                maxLines = 2,
+                            )
+                        }
                     }
                 }
             }
@@ -544,6 +632,40 @@ fun HomeScreen(
                                     style = styles.footnote1,
                                     maxLines = 1,
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (selectedTab != 2 && !selectionMode) {
+                item(key = "v20-knowledge-entries") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val entries = listOf(
+                            Triple(strings.homeReviewEntry, AppIcons.Stats, onOpenReview),
+                            Triple(strings.homeTimelineEntry, AppIcons.Calendar, onOpenTimeline),
+                            Triple(strings.homeDigestEntry, AppIcons.Ai, onOpenDigest),
+                        )
+                        entries.forEach { (label, icon, action) ->
+                            AppCard(
+                                modifier = Modifier.weight(1f),
+                                onClick = action,
+                                cornerRadius = 16.dp,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
+                                colors = appCardColors(color = palette.primary.copy(alpha = 0.07f)),
+                            ) {
+                                AppIcon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                AppText(text = label, style = styles.footnote1, maxLines = 1)
+                                AppText(text = strings.v20Badge, style = styles.footnote2, color = palette.primary)
                             }
                         }
                     }

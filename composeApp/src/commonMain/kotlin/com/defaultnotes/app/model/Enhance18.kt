@@ -267,6 +267,11 @@ fun mergeFullBackup(current: AppData, incoming: AppData): AppData {
         customCategories = (current.customCategories + incoming.customCategories).distinct(),
         customTemplates = mergeById(current.customTemplates, incoming.customTemplates) { it.id }.takeLast(40),
         snippets = mergeById(current.snippets, incoming.snippets) { it.id }.takeLast(MAX_SNIPPETS),
+        reviewCards = mergeById(current.reviewCards, incoming.reviewCards) { it.id }.takeLast(REVIEW_CARD_LIMIT),
+        reviewLogs = (current.reviewLogs + incoming.reviewLogs)
+            .distinctBy { "${it.cardId}|${it.reviewedAt}|${it.grade}" }
+            .sortedBy { it.reviewedAt }
+            .takeLast(REVIEW_LOG_LIMIT),
         settings = if (incoming.settings.pinHash.isNotEmpty() && current.settings.pinHash.isEmpty()) {
             current.settings.copy(pinHash = incoming.settings.pinHash, pinSalt = incoming.settings.pinSalt)
         } else {

@@ -231,10 +231,12 @@ fun ExportBackupDialog(
     customCategories: List<String> = emptyList(),
     customTemplates: List<CustomTemplate> = emptyList(),
     snippets: List<Snippet> = emptyList(),
+    reviewCards: List<com.defaultnotes.app.model.ReviewCard> = emptyList(),
+    reviewLogs: List<com.defaultnotes.app.model.ReviewLog> = emptyList(),
     onDismiss: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
-    val text = remember(settings, notes, customCategories, customTemplates, snippets) {
+    val text = remember(settings, notes, customCategories, customTemplates, snippets, reviewCards, reviewLogs) {
         serializeFullBackup(
             AppData(
                 notes = notes,
@@ -242,6 +244,8 @@ fun ExportBackupDialog(
                 customCategories = customCategories,
                 customTemplates = customTemplates,
                 snippets = snippets,
+                reviewCards = reviewCards,
+                reviewLogs = reviewLogs,
             ),
             APP_VERSION,
         )

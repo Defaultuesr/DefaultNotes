@@ -49,8 +49,14 @@ import com.defaultnotes.app.model.mergeFullBackup
 import com.defaultnotes.app.model.parseFullBackup
 import com.defaultnotes.app.model.DeepLinkAction
 import com.defaultnotes.app.model.DeepLinkBus
+import com.defaultnotes.app.model.REVIEW_LOG_LIMIT
+import com.defaultnotes.app.model.ReviewGrade
+import com.defaultnotes.app.model.ReviewLog
+import com.defaultnotes.app.model.generateReviewCards
 import com.defaultnotes.app.model.parseDeepLink
+import com.defaultnotes.app.model.scheduleCard
 import com.defaultnotes.app.ui.AiAssistantScreen
+import com.defaultnotes.app.ui.DigestScreen
 import com.defaultnotes.app.ui.AppTheme
 import com.defaultnotes.app.ui.BackupScreen
 import com.defaultnotes.app.ui.CalendarScreen
@@ -64,7 +70,9 @@ import com.defaultnotes.app.ui.HomeScreen
 import com.defaultnotes.app.ui.TasksScreen
 import com.defaultnotes.app.ui.PinUnlockScreen
 import com.defaultnotes.app.ui.OfficeEditorScreen
+import com.defaultnotes.app.ui.ReviewScreen
 import com.defaultnotes.app.ui.SettingsScreen
+import com.defaultnotes.app.ui.TimelineScreen
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -151,6 +159,7 @@ private fun DefaultNotesRoot(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var rollbackSnapshot by remember { mutableStateOf<AppData?>(null) }
     var homeInitialQuery by rememberSaveable { mutableStateOf("") }
+    var homeSemanticMode by rememberSaveable { mutableStateOf(false) }
     var aiInitialTab by rememberSaveable { mutableIntStateOf(0) }
     var aiInitialQuery by rememberSaveable { mutableStateOf("") }
 
@@ -220,6 +229,14 @@ private fun DefaultNotesRoot(
 
             is DeepLinkAction.Search -> {
                 homeInitialQuery = link.query
+                homeSemanticMode = false
+                selectedTab = 0
+                route = "home"
+            }
+
+            is DeepLinkAction.Semantic -> {
+                homeInitialQuery = link.query
+                homeSemanticMode = true
                 selectedTab = 0
                 route = "home"
             }
@@ -487,6 +504,66 @@ private fun DefaultNotesRoot(
             )
         }
 
+        route == "review" -> {
+            ReviewScreen(
+                cards = data.reviewCards,
+                logs = data.reviewLogs,
+                notes = data.notes,
+                onGrade = { card, grade ->
+                    val now = currentTimeMillis()
+                    val updated = scheduleCard(card, grade, now)
+                    onDataChange(
+                        data.copy(
+                            reviewCards = data.reviewCards.map { if (it.id == card.id) updated else it },
+                            reviewLogs = (data.reviewLogs + ReviewLog(card.id, now, grade.code)).takeLast(REVIEW_LOG_LIMIT),
+                        ),
+                    )
+                },
+                onGenerate = {
+                    val now = currentTimeMillis()
+                    val generated = generateReviewCards(data.notes, data.reviewCards, now) { newId() }
+                    onDataChange(data.copy(reviewCards = generated))
+                },
+                onDeleteCard = { id ->
+                    onDataChange(data.copy(reviewCards = data.reviewCards.filterNot { it.id == id }))
+                },
+                onOpenNote = { id -> route = "editor:$id" },
+                onBack = { route = "home" },
+            )
+        }
+
+        route == "digest" -> {
+            DigestScreen(
+                notes = data.notes,
+                actions = actions,
+                onSaveNote = { title, body ->
+                    val now = currentTimeMillis()
+                    val note = Note(
+                        id = newId(),
+                        title = title,
+                        content = body,
+                        createdAt = now,
+                        updatedAt = now,
+                        colorIndex = 1,
+                        category = "未分类",
+                        format = NoteFormat.MARKDOWN,
+                        tags = listOf("汇编"),
+                    )
+                    upsertNote(note)
+                    route = "editor:${note.id}"
+                },
+                onBack = { route = "home" },
+            )
+        }
+
+        route == "timeline" -> {
+            TimelineScreen(
+                notes = data.notes,
+                onOpenNote = { id -> route = "editor:$id" },
+                onBack = { route = "home" },
+            )
+        }
+
         route == "stats" -> {
             StatsScreen(
                 notes = data.notes,
@@ -559,6 +636,8 @@ private fun DefaultNotesRoot(
                 customCategories = data.customCategories,
                 customTemplates = data.customTemplates,
                 snippets = data.snippets,
+                reviewCards = data.reviewCards,
+                reviewLogs = data.reviewLogs,
                 onCustomCategoriesChange = { onDataChange(data.copy(customCategories = it)) },
                 onOpenStats = { route = "stats" },
                 onOpenGraph = { route = "graph" },
@@ -568,6 +647,9 @@ private fun DefaultNotesRoot(
                 onOpenBackup = { route = "backup" },
                 onOpenDailyJournal = { openDailyJournal() },
                 onOpenAi = { aiInitialTab = 0; aiInitialQuery = ""; route = "ai" },
+                onOpenReview = { route = "review" },
+                onOpenTimeline = { route = "timeline" },
+                onOpenDigest = { route = "digest" },
                 onBack = { route = "home" },
             )
         }
@@ -753,7 +835,11 @@ private fun DefaultNotesRoot(
                 onOpenCalendar = { route = "calendar" },
                 onOpenDailyJournal = { openDailyJournal() },
                 onOpenAi = { aiInitialTab = 0; aiInitialQuery = ""; route = "ai" },
+                onOpenReview = { route = "review" },
+                onOpenTimeline = { route = "timeline" },
+                onOpenDigest = { route = "digest" },
                 initialQuery = homeInitialQuery,
+                initialSemantic = homeSemanticMode,
             )
         }
     }

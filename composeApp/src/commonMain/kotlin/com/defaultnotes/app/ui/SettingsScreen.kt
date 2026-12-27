@@ -69,7 +69,7 @@ import com.defaultnotes.app.model.renameCustomCategory
 import com.defaultnotes.app.model.renameTagInNotes
 import kotlinx.coroutines.launch
 
-const val APP_VERSION = "1.9.0"
+const val APP_VERSION = "2.0.0"
 const val MIUIX_VERSION = "0.9.5-rc06"
 
 @Composable
@@ -86,6 +86,8 @@ fun SettingsScreen(
     customCategories: List<String> = emptyList(),
     customTemplates: List<com.defaultnotes.app.model.CustomTemplate> = emptyList(),
     snippets: List<com.defaultnotes.app.model.Snippet> = emptyList(),
+    reviewCards: List<com.defaultnotes.app.model.ReviewCard> = emptyList(),
+    reviewLogs: List<com.defaultnotes.app.model.ReviewLog> = emptyList(),
     onCustomCategoriesChange: (List<String>) -> Unit = {},
     onOpenStats: () -> Unit = {},
     onOpenGraph: () -> Unit = {},
@@ -95,6 +97,9 @@ fun SettingsScreen(
     onOpenBackup: () -> Unit = {},
     onOpenDailyJournal: () -> Unit = {},
     onOpenAi: () -> Unit = {},
+    onOpenReview: () -> Unit = {},
+    onOpenTimeline: () -> Unit = {},
+    onOpenDigest: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val palette = appColors()
@@ -731,6 +736,51 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(18.dp))
+            AppSectionTitle(text = strings.v20SectionTitle)
+            AppCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 22.dp,
+                contentPadding = PaddingValues(18.dp),
+            ) {
+                AppText(text = strings.v20SectionSummary, style = styles.body2, color = palette.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                ActionRow(
+                    title = strings.cardsTitle,
+                    subtitle = strings.reviewSummary,
+                    buttonText = strings.v20Badge,
+                    onClick = onOpenReview,
+                )
+                Spacer(Modifier.height(12.dp))
+                AppDivider()
+                Spacer(Modifier.height(12.dp))
+                ActionRow(
+                    title = strings.timelineTitle,
+                    subtitle = strings.timelineSummary,
+                    buttonText = strings.v20Badge,
+                    onClick = onOpenTimeline,
+                )
+                Spacer(Modifier.height(12.dp))
+                AppDivider()
+                Spacer(Modifier.height(12.dp))
+                ActionRow(
+                    title = strings.digestTitle,
+                    subtitle = strings.digestSummary,
+                    buttonText = strings.v20Badge,
+                    onClick = onOpenDigest,
+                )
+                Spacer(Modifier.height(12.dp))
+                AppDivider()
+                Spacer(Modifier.height(12.dp))
+                AppText(
+                    text = strings.v20UrlExamples,
+                    style = styles.footnote2,
+                    color = palette.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
             AppSectionTitle(text = strings.aiUrlTitle)
             AppCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -911,6 +961,8 @@ fun SettingsScreen(
                 customCategories = customCategories,
                 customTemplates = customTemplates,
                 snippets = snippets,
+                reviewCards = reviewCards,
+                reviewLogs = reviewLogs,
                 onDismiss = { showBackupDialog = false },
                 onMessage = { showMessage(it) },
             )
